@@ -1,0 +1,9 @@
+# OS・エディタが作るファイル
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+# 秘密の設定は入れない
+.env
+.env.*
+node_modules/

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#eef2ec">
+  <title>ゲートボール</title>
+  <!-- ホーム画面に追加したときの名前・アイコン・全画面表示 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ゲートボール">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="hud">
+    <!-- 案内文はふだん隠し、「？」を押したときだけ吹き出しで出す -->
+    <button id="helpBtn" type="button" aria-label="案内を見る" aria-expanded="false">？</button>
+    <div id="helpBox">
+      <p id="status">ボールを引っ張って離すと打てます</p>
+      <ul class="help-guide">
+        <li><b>打ち方</b>球のあたりを下へ引いて、上へシュッとはじく。引くほど遠くへ</li>
+        <li><b>狙い</b>上の狙いの札を押すと、ゲート・ボール・コーナーから選べる</li>
+        <li><b>強さ</b>左下の「ちょっと・ふつう・つよい」で、届く距離の目安が変わる</li>
+        <li><b>タッチ</b>自分の球を他の球に当てる → その球をスパーク（足元に置いて飛ばす）</li>
+        <li><b>継続打撃</b>ゲート通過・タッチのあとは、もう1回打てる</li>
+        <li><b>勝ち</b>3球とも第1〜第3ゲートを通って、ポールに当てる（上がり）</li>
+      </ul>
+      <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
+      <label class="help-option"><input type="checkbox" id="handoffToggle" checked> 番が変わったら「渡してね」画面を出す</label>
+    </div>
+    <span id="target">次: 第1ゲート</span>
+    <span id="score" role="button" tabindex="0" title="スコアボードを開く">得点: 0</span>
+    <span id="shots">打数: 0</span>
+    <button id="viewBtn" type="button">マップ</button>
+    <button id="fitBtn" type="button">全体表示</button>
+    <button id="resetBtn" type="button">メニュー</button>
+  </header>
+  <!-- 打順の一覧（小さい得点計：球の番号と得点。今の番の球を強調。押すとスコアボード） -->
+  <nav id="order" title="スコアボードを開く"></nav>
+  <main id="stage">
+    <canvas id="court"></canvas>
+    <!-- 左上のミニマップ（押すと大きな地図）と、球が転がる間の見え方の切り替え -->
+    <canvas id="minimap" title="地図を開く"></canvas>
+    <button id="rollBtn" type="button" hidden>上から見る</button>
+    <!-- 大きな知らせ（タッチ！・ゲート通過！・アウトボール！など）。main.js が出す -->
+    <div id="announce" aria-live="polite"></div>
+    <!-- スタートエリアからの1打の前に、球の置き場所を決める -->
+    <!-- 打つ前に狙いを選ぶカード（中身は main.js が作る）と、選んだ狙いの札（押すと選び直す） -->
+    <section id="aimPicker" hidden aria-label="狙いを選ぶ"></section>
+    <button id="aimTag" type="button" hidden></button>
+    <!-- CPU の番：「考え中…」と、考えた時間（スマホでの速さの確かめ用）。main.js が出す -->
+    <div id="cpuThink" hidden aria-live="polite"><span id="cpuThinkText">🤖 CPU 考え中…</span><small id="cpuMs"></small></div>
+    <!-- 強さの段階（ちょっと／ふつう／つよい）。中身は main.js が作る -->
+    <div id="levelBar" role="group" aria-label="強さの段階" hidden></div>
+    <!-- 試合終了：勝敗の札と「もう一度」 -->
+    <div id="winBar" hidden>
+      <strong id="winText"></strong>
+      <button id="winScoreBtn" type="button">スコア</button>
+      <button id="againBtn" type="button">もう一度</button>
+    </div>
+    <div id="placeBar" hidden>
+      <button id="placeLeft" type="button" aria-label="左へ">◀</button>
+      <button id="placeOk" type="button">ここに置く</button>
+      <button id="placeRight" type="button" aria-label="右へ">▶</button>
+    </div>
+  </main>
+
+  <!-- 遊び方を選ぶ画面（開いたとき・HUD の「メニュー」）。選んだチームと強さは覚えておく（main.js） -->
+  <div id="menu" hidden>
+    <div class="mn-card" role="dialog" aria-labelledby="mnTitle">
+      <img class="mn-icon" src="icons/icon-192.png" alt="">
+      <h1 id="mnTitle"><small>ねらえ！</small>ゲートボール大作戦</h1>
+      <button class="mn-main" id="mnPvp" type="button">
+        <strong>1台で2人</strong><small>番ごとにスマホを渡して対戦</small>
+      </button>
+      <section class="mn-cpu" aria-label="CPU と対戦">
+        <h2>CPU と対戦</h2>
+        <div class="mn-row">
+          <span class="mn-label">あなた</span>
+          <div class="mn-seg" id="mnTeam" role="group" aria-label="あなたのチーム">
+            <button type="button" data-team="red" class="red">赤（先攻）</button>
+            <button type="button" data-team="white" class="white">白（後攻）</button>
+          </div>
+        </div>
+        <div class="mn-row">
+          <span class="mn-label">強さ</span>
+          <div class="mn-seg mn-levels" id="mnLevel" role="group" aria-label="CPU の強さ"></div>
+        </div>
+        <button class="mn-main" id="mnCpu" type="button"><strong>CPU と対戦をはじめる</strong></button>
+      </section>
+      <button class="mn-main" type="button" disabled>
+        <strong>通信対戦</strong><small>準備中</small>
+      </button>
+      <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
+      <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
+    </div>
+  </div>
+
+  <!-- タイトル画面（開いたとき）。押すとメニューへ。
+       背景（.tt-bg）とロゴ（.tt-logo）は、あとで Canva の絵に差し替えやすいよう分けてある -->
+  <div id="title" role="button" tabindex="0" aria-label="タップしてはじめる">
+    <!-- 背景は Canva で作った絵（img/title-bg-portrait.jpg・title-bg-landscape.jpg。縦横で CSS が切り替える） -->
+    <div class="tt-bg" aria-hidden="true">
+      <div class="tt-sparkles">
+        <span style="--x:12%;--y:14%;--d:0s;--s:1"></span>
+        <span style="--x:84%;--y:10%;--d:.6s;--s:.7"></span>
+        <span style="--x:90%;--y:34%;--d:1.2s;--s:1.1"></span>
+        <span style="--x:6%;--y:40%;--d:1.8s;--s:.8"></span>
+        <span style="--x:30%;--y:6%;--d:.9s;--s:.6"></span>
+        <span style="--x:68%;--y:48%;--d:.3s;--s:.6"></span>
+        <span style="--x:20%;--y:54%;--d:1.5s;--s:.7"></span>
+        <span style="--x:56%;--y:4%;--d:2.1s;--s:.9"></span>
+      </div>
+    </div>
+    <div class="tt-logo">
+      <span class="tt-sub">ねらえ！</span>
+      <h1 class="tt-name" aria-label="ゲートボール大作戦">
+        <span class="tt-word tt-gb" data-text="ゲートボール" aria-hidden="true">ゲートボール</span>
+        <span class="tt-word tt-big" data-text="大作戦" aria-hidden="true">大作戦</span>
+      </h1>
+      <p class="tt-copy">当てて、飛ばして、作戦勝ち！</p>
+    </div>
+    <div class="tt-chars" aria-hidden="true">
+      <img src="img/char1.png" alt="">
+      <img src="img/char4.png" alt="">
+      <img src="img/char3.png" alt="">
+      <img src="img/char5.png" alt="">
+    </div>
+    <span class="tt-start">タップしてはじめる</span>
+    <small class="tt-ver">v0.1</small>
+  </div>
+
+  <!-- 1台を2人で回すとき：番が相手チームに移ったら画面全体で「渡してね」。押すまで何も触れない -->
+  <div id="wipe" hidden aria-hidden="true"><span></span></div>
+
+  <div id="handoff" hidden>
+    <div class="ho-card" role="dialog" aria-labelledby="hoTitle">
+      <span class="ho-ball" id="hoBall">2</span>
+      <strong id="hoTitle">白チームの人に渡してね</strong>
+      <p id="hoSub">白2の番・次は第1ゲート</p>
+      <button id="hoOk" type="button">受け取った！</button>
+    </div>
+  </div>
+
+  <!-- スコアボード（HUD の得点を押す・試合終了で開く）。数字のマスは main.js が作る -->
+  <div id="scoreboard" hidden>
+    <div class="sb-body" role="dialog" aria-label="スコアボード">
+      <div class="sb-row red">
+        <div class="sb-cells" id="sbRed"></div>
+        <span class="sb-arrow">▼</span>
+        <div class="sb-total"><span class="sb-lcd" id="sbRedTotal" data-ghost="88">0</span><small>TOTAL</small></div>
+      </div>
+      <div class="sb-band">
+        <div class="sb-info"><small>NO.</small><span class="sb-lcd" id="sbTurn" data-ghost="8">1</span></div>
+        <div class="sb-title">G・B SCORE</div>
+        <div class="sb-info"><small>TIME</small><span class="sb-lcd" id="sbTime" data-ghost="88:88">--:--</span></div>
+      </div>
+      <div class="sb-row white">
+        <div class="sb-cells" id="sbWhite"></div>
+        <span class="sb-arrow">▲</span>
+        <div class="sb-total"><span class="sb-lcd" id="sbWhiteTotal" data-ghost="88">0</span><small>TOTAL</small></div>
+      </div>
+      <button class="sb-close" id="sbClose" type="button">閉じる</button>
+    </div>
+  </div>
+
+  <!-- 読み込み順に依存関係あり（config → physics → game → renderer → behind → cpu → input → main） -->
+  <script src="js/config.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/behind.js"></script>
+  <script src="js/cpu.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/main.js"></script>
+  <!-- オフラインでも遊べるようにする（Service Worker。https か localhost のときだけ動く） -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function (err) {
+          console.warn('Service Worker の登録に失敗:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

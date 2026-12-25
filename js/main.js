@@ -1,0 +1,823 @@
+// エントリポイント。各モジュールを組み立ててゲームループを回す。
+(() => {
+  const canvas = document.getElementById('court');
+  const shotsEl = document.getElementById('shots');
+  const statusEl = document.getElementById('status');
+  const scoreEl = document.getElementById('score');
+  const targetEl = document.getElementById('target');
+
+  const game = new GB.Game();
+  // 遊び方：{ kind: 'pvp' } 1台で2人 / { kind: 'cpu', human: 'red'|'white', level: 0〜4 } CPU と対戦。
+  // 決まるまで（開いた直後のメニュー）は null
+  let match = null;
+  /** その球は CPU が打つか（CPU と対戦で、人のチームでない球） */
+  const isCpuBall = ball => !!match && match.kind === 'cpu' && ball.team !== match.human;
+  const renderer = new GB.Renderer(canvas);
+  const behind = new GB.BehindView(renderer, game);
+  const input = new GB.Input(canvas, renderer, game);
+
+  // 画面の切り替え
+  //   'play'：打つ画面（球の後ろから）。左上にミニマップ
+  //   'map' ：上から見た大きな地図（見るだけ。拡大・移動できる）
+  // 球が転がる間は rollPref で見せ方を選ぶ（'chase' 後ろから追いかける / 'top' 上から）
+  const viewBtn = document.getElementById('viewBtn');
+  const fitBtn = document.getElementById('fitBtn');
+  const minimapEl = document.getElementById('minimap');
+  const rollBtn = document.getElementById('rollBtn');
+  const minimap = new GB.Renderer(minimapEl);
+  minimap.compact = true; // 番号の札は次のゲートだけ・球の番号はなし
+  let mode = 'play';
+  let rollPref = 'chase';
+
+  const setMode = m => {
+    mode = m;
+    viewBtn.textContent = mode === 'play' ? 'マップ' : '戻る';
+    fitBtn.hidden = mode !== 'map';
+    // 地図を開いている間は「メニュー」を隠す（スマホで HUD が2段にならない・押し間違いも防ぐ）
+    document.getElementById('resetBtn').hidden = mode === 'map';
+    // 「次: 第1ゲート」も隠す（「全体表示」が増える分、点数が切れないように。点数を優先）
+    document.getElementById('target').hidden = mode === 'map';
+    if (mode === 'map') renderer.resetView();
+    behind.cancel();
+  };
+  viewBtn.addEventListener('click', () => setMode(mode === 'play' ? 'map' : 'play'));
+  minimapEl.addEventListener('click', () => setMode('map'));
+  rollBtn.addEventListener('click', () => {
+    rollPref = rollPref === 'chase' ? 'top' : 'chase';
+    rollBtn.textContent = rollPref === 'chase' ? '上から見る' : '追いかける';
+  });
+  setMode('play');
+
+  // スタートエリアからの1打の前：◀ ▶ で球を動かし、「ここに置く」で決める（押し続けると動き続ける）
+  const placeBar = document.getElementById('placeBar');
+  let placing = game.entering;
+  game.on('turn', () => { placing = game.entering; });
+  const holdToSlide = (btn, dx) => {
+    let timer = null;
+    const stop = () => { clearInterval(timer); timer = null; };
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      game.slideStart(dx);
+      stop();
+      timer = setInterval(() => game.slideStart(dx), 60);
+    });
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(t, stop);
+  };
+  const step = GB.Config.startArea.step;
+  holdToSlide(document.getElementById('placeLeft'), -step);
+  holdToSlide(document.getElementById('placeRight'), step);
+  document.getElementById('placeOk').addEventListener('click', () => { placing = false; });
+
+  // 狙いを選ぶカード：打てる状態になるたびに下から出る。ゲート／ボール／コーナーから選ぶ
+  const aimPicker = document.getElementById('aimPicker');
+  const aimTag = document.getElementById('aimTag');
+  let pickerOpen = false;
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const distTo = p => Math.hypot(p.x - game.currentBall.x, p.y - game.currentBall.y);
+  const meters = d => `${d.toFixed(1)}m`;
+  const choose = aim => {
+    behind.setAim(aim);
+    closePicker();
+  };
+
+  // 狙いのアイコン：絵文字は端末ごとに絵が違うので、同じ絵柄の SVG にそろえる（太い縁・同じ色の組み合わせ）
+  const svg = body => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#1d3a2a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const ICONS = {
+    gate: svg('<ellipse cx="16" cy="27" rx="11" ry="2.5" fill="#000" fill-opacity=".15" stroke="none"/><path d="M8 27V9h16v18" stroke="#fff" stroke-width="6"/><path d="M8 27V9h16v18" stroke="#ffd23f" stroke-width="3.2"/>'),
+    pole: svg('<ellipse cx="12" cy="27.5" rx="7" ry="2" fill="#000" fill-opacity=".15" stroke="none"/><path d="M12 27V5"/><path d="M13 5l13 4.5L13 14z" fill="#e8484d"/>'),
+    ball: svg('<circle cx="16" cy="16" r="10" fill="#e8484d"/><circle cx="12.5" cy="12.5" r="3" fill="#fff" fill-opacity=".7" stroke="none"/>'),
+    corner: svg('<path d="M6 26V6h20" stroke="#fff" stroke-width="5"/><path d="M6 26V6h20" stroke="#2f9e5a" stroke-width="2.4"/><circle cx="11" cy="11" r="3.5" fill="#ffd23f"/>'),
+    out: svg('<path d="M5 26h14" stroke="#fff" stroke-width="5"/><path d="M5 26h14" stroke="#2f9e5a"/><path d="M9 21L24 6M14 6h10v10" stroke="#e8484d" stroke-width="3"/>'),
+    target: svg('<circle cx="16" cy="16" r="11" fill="#fff"/><circle cx="16" cy="16" r="6.5" fill="#e8484d"/><circle cx="16" cy="16" r="2" fill="#fff" stroke="none"/>'),
+    lock: '<svg viewBox="0 0 16 16" aria-hidden="true" class="aim-lock"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  };
+  /** 大きな選択肢のカード（アイコン・名前・説明）。選べないときは説明の前に鍵の印 */
+  const optionCard = (icon, title, sub, onClick, disabled = false) => {
+    const btn = el('button', 'aim-option');
+    btn.type = 'button';
+    btn.disabled = disabled;
+    const iconEl = el('span', 'aim-icon');
+    iconEl.innerHTML = ICONS[icon];
+    const subEl = el('span', 'aim-sub', sub);
+    if (disabled) subEl.insertAdjacentHTML('afterbegin', ICONS.lock);
+    btn.append(iconEl, el('span', 'aim-title', title), subEl);
+    btn.addEventListener('click', onClick);
+    return btn;
+  };
+  /** 小さい画面（ボール・コーナー）の見出しと戻るボタン */
+  const subHeader = title => {
+    const head = el('div', 'aim-head');
+    const back = el('button', 'aim-back', '‹ 戻る');
+    back.type = 'button';
+    back.addEventListener('click', () => renderPicker('main'));
+    head.append(back, el('span', 'aim-heading', title));
+    return head;
+  };
+
+  const renderPicker = view => {
+    const card = el('div', `aim-card view-${view}`);
+    const b = game.currentBall;
+    const balls = game.balls
+      .filter(o => GB.BehindView.isAimableBall(game, o))
+      .sort((p, q) => distTo(p) - distTo(q));
+    if (view === 'order') {
+      // 複数の球にタッチしたとき：どの球から飛ばすか（公式ルール：打者が選べる）
+      card.append(el('div', 'aim-heading', 'どの球からスパークする？'));
+      const list = el('div', 'aim-balls');
+      for (const o of game.sparkQueue) {
+        const btn = el('button', `aim-ball ${o.team}`);
+        btn.type = 'button';
+        const side = o.team === b.team ? '味方' : '相手';
+        btn.append(el('span', 'num', o.label), el('span', 'aim-sub', `${game.ballName(o)}（${side}）`));
+        btn.addEventListener('click', () => { game.chooseSpark(o); renderPicker('main'); });
+        list.append(btn);
+      }
+      card.append(list);
+    } else if (view === 'main') {
+      const spark = game.sparkTarget;
+      const many = spark && game.sparkQueue.length > 1;
+      if (many) {
+        // 飛ばす球を選び直せる
+        const head = el('div', 'aim-head');
+        const change = el('button', 'aim-back', '飛ばす球を変える');
+        change.type = 'button';
+        change.addEventListener('click', () => renderPicker('order'));
+        head.append(el('span', 'aim-heading', `${game.ballName(spark)}をどこへ飛ばす？`), change);
+        card.append(head);
+      } else {
+        card.append(el('div', 'aim-heading', spark ? `${game.ballName(spark)}をどこへ飛ばす？` : 'どこを狙う？'));
+      }
+      const gate = behind.targetOf(game, b);
+      const gateLabel = game.nextTargetLabel(b);
+      const row = el('div', 'aim-options');
+      if (spark) {
+        // スパークのときだけ：いちばん近いラインの外へ出す
+        const o = GB.BehindView.nearestOut(b);
+        row.classList.add('four');
+        row.append(optionCard('out', 'ラインの外へ', `第${o.n}ライン・${meters(Math.max(o.dist, 0))}`,
+          () => choose({ kind: 'out' })));
+      }
+      row.append(
+        optionCard(gateLabel.includes('ポール') ? 'pole' : 'gate', gateLabel.includes('ポール') ? 'ポール' : 'ゲート',
+          `${gateLabel}・${meters(distTo(gate))}`, () => choose(null)),
+        // スタートからの1打は第1ゲートを通らないとやり直しなので、ボール・コーナーは選べない（理由は短く、1行に収める）
+        optionCard('ball', 'ボール',
+          game.entering ? '第1ゲート後' : balls.length ? '当ててスパーク' : '球がない',
+          () => renderPicker('ball'), game.entering || balls.length === 0),
+        optionCard('corner', 'コーナー', game.entering ? '第1ゲート後' : '角へ寄せる',
+          () => renderPicker('corner'), game.entering),
+      );
+      card.append(row);
+    } else if (view === 'ball') {
+      card.append(subHeader('どの球を狙う？'));
+      const list = el('div', 'aim-balls');
+      for (const o of balls) {
+        const btn = el('button', `aim-ball ${o.team}`);
+        btn.type = 'button';
+        btn.append(el('span', 'num', o.label), el('span', 'aim-sub', `${game.ballName(o)}・${meters(distTo(o))}`));
+        btn.addEventListener('click', () => choose({ kind: 'ball', ball: o }));
+        list.append(btn);
+      }
+      card.append(list);
+    } else {
+      card.append(subHeader('どのコーナー？'));
+      // 小さなコート図：四隅にコーナーのボタン、今の球の位置に点
+      const { width, height } = GB.Config.court;
+      const court = el('div', 'aim-court');
+      const dot = el('span', `aim-me ${b.team}`);
+      dot.style.left = `${(Math.min(Math.max(b.x, 0), width) / width) * 100}%`;
+      dot.style.top = `${(Math.min(Math.max(b.y, 0), height) / height) * 100}%`;
+      court.append(dot);
+      GB.BehindView.corners().forEach((c, i) => {
+        const btn = el('button', `aim-corner c${i + 1}`);
+        btn.type = 'button';
+        btn.append(el('strong', '', `第${i + 1}`), el('span', '', meters(distTo(c))));
+        btn.addEventListener('click', () => choose({ kind: 'corner', n: i + 1 }));
+        court.append(btn);
+      });
+      card.append(court);
+    }
+    aimPicker.replaceChildren(card);
+  };
+
+  const openPicker = () => {
+    pickerOpen = true;
+    // 複数の球にタッチしていたら、まずどの球からスパークするかを選ぶ
+    renderPicker(game.sparkTarget && game.sparkQueue.length > 1 ? 'order' : 'main');
+    aimPicker.hidden = false;
+    aimPicker.classList.remove('show');
+    requestAnimationFrame(() => aimPicker.classList.add('show')); // 下からはずんで出る
+  };
+  function closePicker() {
+    pickerOpen = false;
+    aimPicker.hidden = true;
+    aimPicker.classList.remove('show');
+  }
+  aimTag.addEventListener('click', () => { behind.needPick = true; });
+
+  // 強さの段階（ちょっと／ふつう／つよい）。押すと一番強く引いたときの距離と視点が変わる
+  const levelBar = document.getElementById('levelBar');
+  const levelBtns = GB.Config.shot.levels.map((lv, i) => {
+    const btn = el('button', 'level-btn');
+    btn.type = 'button';
+    const reach = lv.maxDist < 1 ? `${Math.round(lv.maxDist * 100)}cm` : `${lv.maxDist}m`;
+    btn.append(el('span', 'level-name', lv.name), el('span', 'level-reach', `〜${reach}`));
+    btn.addEventListener('click', () => { behind.level = i; });
+    levelBar.append(btn);
+    return btn;
+  });
+
+  /** 毎フレーム：カードを出すか・狙いの札を出すか */
+  const updateAimUi = showBehind => {
+    const want = showBehind && behind.wantsPicker(game);
+    if (want && !pickerOpen) openPicker();
+    if (!want && pickerOpen) closePicker();
+    behind.picking = pickerOpen;
+    const showTag = showBehind && !behind.cpu && !pickerOpen && !behind.placing && game.canShoot() && !behind.swing;
+    aimTag.hidden = !showTag;
+    levelBar.hidden = !showTag;
+    levelBtns.forEach((btn, i) => btn.classList.toggle('on', i === behind.level));
+    if (showTag) {
+      const text = `${behind.aimPoint(game).label} ▾`;
+      if (aimTag.dataset.text !== text) {
+        aimTag.dataset.text = text;
+        aimTag.innerHTML = `<span class="tag-icon">${ICONS.target}</span>`;
+        aimTag.append(text);
+      }
+    }
+  };
+
+  /** ミニマップ：コート全体と、後ろからの視点で狙っている向き */
+  const drawMinimap = () => {
+    minimap.draw(game);
+    if (!game.isSettled || !behind.cam) return;
+    const b = game.currentBall, a = behind.cam.ang, L = 4;
+    const ctx = minimap.ctx;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(minimap.wx(b.x), minimap.wy(b.y));
+    ctx.lineTo(minimap.wx(b.x + Math.cos(a) * L), minimap.wy(b.y + Math.sin(a) * L));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  // 打順の一覧：小さい得点計（球の番号と得点だけ）。押すと大きいスコアボードが開く
+  const orderEl = document.getElementById('order');
+  // 動きを付けるため、前に出したときの得点と番を覚えておく（点が増えた球の数字が跳ね、番になった球の丸がポンと出る）
+  // 一覧は変わるたびに作り直すので、動いている途中なら、始まった時刻から続きを動かす（負の delay）
+  const prevBallScore = new Map();
+  const hopAt = new Map(); // 球 → 点が増えた時刻
+  let prevCurrent = null;
+  let arriveAt = 0;
+  const HOP_MS = 500;
+  const keepAnim = (node, cls, since, now) => {
+    if (now - since >= HOP_MS) return;
+    node.classList.add(cls);
+    node.style.animationDelay = `${since - now}ms`;
+  };
+  const refreshOrder = () => {
+    orderEl.innerHTML = '';
+    const now = performance.now();
+    const current = game.winner ? null : game.currentBall;
+    if (current && prevCurrent !== current) arriveAt = now;
+    for (const b of game.balls) {
+      const chip = el('span', `chip ${b.team}`);
+      if (b === current) {
+        chip.classList.add('current');
+        if (now - arriveAt < HOP_MS) { chip.classList.add('arrive'); chip.style.animationDelay = `${arriveAt - now}ms, ${HOP_MS - (now - arriveAt)}ms`; }
+      }
+      if (b.finished) chip.classList.add('finished');
+      if (b.out) chip.classList.add('out');
+      const score = ballScore(b);
+      const lcd = el('span', 'sb-lcd', String(score));
+      lcd.dataset.ghost = '8';
+      if (score > (prevBallScore.get(b) ?? score)) hopAt.set(b, now);
+      if (hopAt.has(b)) keepAnim(lcd, 'hop', hopAt.get(b), now);
+      prevBallScore.set(b, score);
+      chip.append(el('span', 'num', b.label), lcd);
+      orderEl.append(chip);
+    }
+    prevCurrent = current;
+  };
+  // 付け直すと最初から動く（同じクラスを続けて付けても動くように）
+  const replay = (node, cls) => {
+    node.classList.remove(cls);
+    void node.offsetWidth;
+    node.classList.add(cls);
+  };
+  // 勝ったときの紙吹雪（上から降って、4秒ほどで消える）
+  const confetti = () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = el('div', 'confetti');
+    const colors = ['#ffd23f', '#e8484d', '#ffffff', '#2f9e5a', '#4fb4ff', '#ff9f1c'];
+    for (let i = 0; i < 70; i++) {
+      const p = el('i');
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+      p.style.setProperty('--r', `${(Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720)}deg`);
+      p.style.animationDuration = `${2.2 + Math.random() * 1.6}s`;
+      p.style.animationDelay = `${Math.random() * 0.6}s`;
+      if (i % 3 === 0) p.style.borderRadius = '50%';
+      box.append(p);
+    }
+    document.body.append(box);
+    setTimeout(() => box.remove(), 4600);
+  };
+
+  // 案内文の吹き出し：「？」で開け閉め。コートを触ると閉じる
+  const hudEl = document.getElementById('hud');
+  const helpBtn = document.getElementById('helpBtn');
+  const setHelp = open => {
+    hudEl.classList.toggle('help-open', open);
+    helpBtn.setAttribute('aria-expanded', String(open));
+  };
+  helpBtn.addEventListener('click', () => setHelp(!hudEl.classList.contains('help-open')));
+  document.getElementById('stage').addEventListener('pointerdown', () => setHelp(false));
+
+  // スコアボード：上段 赤1・3・5、下段 白2・4・6、中帯に今の番号と経過時間
+  const scoreboard = document.getElementById('scoreboard');
+  // 打順の位置ごとのマス（リセットで球は作り直されるので、球ではなく位置で持つ）
+  const sbCells = game.balls.map(b => {
+    const cell = el('div', 'sb-cell');
+    const lcd = el('span', 'sb-lcd', '0');
+    lcd.dataset.ghost = '88';
+    cell.append(el('small', '', game.ballName(b)), lcd);
+    document.getElementById(b.team === 'red' ? 'sbRed' : 'sbWhite').append(cell);
+    return { cell, lcd };
+  });
+  /** 球ごとの得点（通ったゲートの数と上がりから出す。巻き戻しでもずれない） */
+  const ballScore = b => b.nextGate * GB.Config.score.gate + (b.finished ? GB.Config.score.goal : 0);
+  const sbArrows = {
+    red: scoreboard.querySelector('.sb-row.red .sb-arrow'),
+    white: scoreboard.querySelector('.sb-row.white .sb-arrow'),
+  };
+  const refreshScoreboard = () => {
+    sbCells.forEach(({ cell, lcd }, i) => {
+      const b = game.balls[i];
+      lcd.textContent = String(ballScore(b));
+      cell.classList.toggle('finished', b.finished);
+      cell.classList.toggle('current', b === game.currentBall && !game.winner);
+    });
+    document.getElementById('sbRedTotal').textContent = String(game.scores.red);
+    document.getElementById('sbWhiteTotal').textContent = String(game.scores.white);
+    document.getElementById('sbTurn').textContent = game.winner ? '-' : game.currentBall.label;
+    const lit = game.winner || game.currentBall.team; // 今の番のチーム（試合終了なら勝ったチーム）
+    for (const team of ['red', 'white']) {
+      sbArrows[team].classList.toggle('on', team === lit);
+      sbArrows[team].classList.toggle('win', team === game.winner);
+    }
+  };
+  /** 経過時間「分:秒」（1時間を超えたら「時:分」に切り替える）。1打目の前は --:-- */
+  const sbTime = document.getElementById('sbTime');
+  const refreshTime = () => {
+    const sec = game.elapsedSec();
+    let text = '--:--';
+    if (sec !== null) {
+      const s = Math.floor(sec);
+      const two = n => String(n).padStart(2, '0');
+      text = s < 3600 ? `${two(Math.floor(s / 60))}:${two(s % 60)}` : `${two(Math.floor(s / 3600))}h${two(Math.floor(s / 60) % 60)}`;
+    }
+    if (sbTime.textContent !== text) sbTime.textContent = text;
+  };
+  const openScoreboard = () => {
+    refreshTime();
+    refreshScoreboard();
+    scoreboard.hidden = false;
+  };
+  const closeScoreboard = () => { scoreboard.hidden = true; };
+  scoreEl.addEventListener('click', openScoreboard);
+  orderEl.addEventListener('click', openScoreboard);
+  scoreEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScoreboard(); }
+  });
+  document.getElementById('sbClose').addEventListener('click', closeScoreboard);
+  scoreboard.addEventListener('click', e => { if (e.target === scoreboard) closeScoreboard(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeScoreboard(); });
+
+  const winBar = document.getElementById('winBar');
+  const winText = document.getElementById('winText');
+  document.getElementById('winScoreBtn').addEventListener('click', openScoreboard);
+
+  // ※ HUD の要素 id は以前のまま（shots 欄に「〇〇の番」を表示する）
+  let prevTotal = null;
+  const refreshHud = () => {
+    refreshOrder();
+    refreshScoreboard();
+    shotsEl.textContent = game.winner ? '試合終了' : `${game.ballName(game.currentBall)}の番`;
+    scoreEl.textContent = `赤 ${game.scores.red} − ${game.scores.white} 白`; // 短くして、狭い画面でも大きい文字で1段に収める
+    const total = game.scores.red + game.scores.white;
+    if (prevTotal !== null && total > prevTotal) replay(scoreEl, 'hop'); // 点が入ったら跳ねる
+    prevTotal = total;
+    targetEl.textContent = game.winner ? '試合終了' : `次: ${game.nextTargetLabel(game.currentBall).replace('ゴールポール', 'ポール')}`;
+    // 試合終了：勝敗の札を残す
+    winBar.hidden = !game.winner;
+    if (game.winner) {
+      winText.className = game.winner;
+      winText.textContent = `${game.teamName(game.winner)}チームの勝ち（赤 ${game.scores.red} − ${game.scores.white} 白）`;
+    }
+  };
+  game.on('change', refreshHud);
+  refreshHud();
+
+  /** 番の始まりの案内 */
+  const turnMessage = () => {
+    const name = game.ballName(game.currentBall);
+    if (isCpuBall(game.currentBall)) return `${game.turnNote}${name}（CPU）の番です`;
+    const how = game.entering ? 'スタートエリアから第1ゲートを狙って打ってください'
+      : game.reentering ? 'アウトボールをコートに打ち入れてください（この1打ではタッチ・ゲート通過になりません）'
+      : '自球を打ってください';
+    return `${game.turnNote}${name}の番です。${how}`;
+  };
+
+  // 大きな知らせ：続けて起きたときは順番に出す（後ろが詰まっていたら短めに）
+  const announceEl = document.getElementById('announce');
+  const annQueue = [];
+  let annTimer = null;
+  const showNextAnn = () => {
+    annTimer = null;
+    announceEl.replaceChildren();
+    const next = annQueue.shift();
+    if (!next) { openHandoffIfPending(); return; } // 知らせが出終わったら「渡してね」
+
+    // 理由を読ませたい知らせ（long）は、後ろが詰まっていても長めに出す
+    const ms = next.long ? 2200 : annQueue.length ? 750 : 1100;
+    const node = el('div', `ann ${next.kind}`, next.text);
+    if (next.sub) node.append(el('small', '', next.sub));
+    node.style.setProperty('--ann-ms', `${ms}ms`);
+    // うれしい知らせ（ゲート通過・上がり・タッチ・勝ち）は、星が周りへはじける
+    if (/^(good|touch|win)$/.test(next.kind)) {
+      const n = next.kind === 'win' ? 12 : 8;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+        const d = 70 + Math.random() * 60;
+        const s = el('i', 'ann-star');
+        s.style.setProperty('--tx', `${Math.cos(a) * d * 1.8}px`);
+        s.style.setProperty('--ty', `${Math.sin(a) * d}px`);
+        s.style.setProperty('--sz', `${12 + Math.random() * 12}px`);
+        node.append(s);
+      }
+    }
+    announceEl.append(node);
+    annTimer = setTimeout(showNextAnn, ms);
+  };
+  const announce = (text, kind, sub, long = false) => {
+    annQueue.push({ text, kind, sub, long });
+    if (!annTimer) showNextAnn();
+  };
+  const clearAnnounce = () => {
+    annQueue.length = 0;
+    clearTimeout(annTimer);
+    annTimer = null;
+    announceEl.replaceChildren();
+  };
+
+  // コートの上の演出（ゲートの光・火花・光の柱）。弱く触れただけのときは火花を出さない
+  const effects = new GB.Effects();
+  game.on('gate', ({ gateNumber }) => effects.gate(game.gates[gateNumber - 1]));
+  game.on('goal', () => effects.goal(game.pole));
+  game.on('clack', ({ x, y, speed }) => { if (speed > 0.25) effects.clack(x, y, speed); });
+  game.on('touch', ({ target }) => announce(`${target.label}番にタッチ！`, 'touch'));
+  game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
+  game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
+  // 引いたのに、はじかずに離したとき（behind.js から）
+  window.addEventListener('gb-hint', () => announce('上へはじいて打とう！', 'info', '下へ引いてから、上へシュッとはじく', true));
+  game.on('out', ({ ball, willSpark }) => willSpark
+    ? announce('ラインの外へ！', 'info', `${game.ballName(ball)}・タッチ済みなのでスパークできる`, true)
+    : announce('アウトボール！', 'bad', `${game.ballName(ball)}はコートの外。次の番でラインの外から打ち入れ`, true));
+  game.on('foul', ({ ball, reason }) => announce('反則！', 'bad', reason === 'retouch'
+    ? `${game.ballName(ball)}・スパークした球にまた当たった。元に戻してアウトボール`
+    : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, true));
+  game.on('retry', ({ ball }) => announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
+  // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
+  // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。
+  // 出す・出さないは「？」の中の切り替えで決め、覚えておく（あとで CPU 対戦・通信対戦では出さない形にする）
+  const HANDOFF_KEY = 'gb.handoff';
+  const handoffEl = document.getElementById('handoff');
+  const handoffToggle = document.getElementById('handoffToggle');
+  handoffToggle.checked = localStorage.getItem(HANDOFF_KEY) !== 'off';
+  handoffToggle.addEventListener('change', () => {
+    localStorage.setItem(HANDOFF_KEY, handoffToggle.checked ? 'on' : 'off');
+  });
+  let pendingTurn = null; // 「渡してね」を出す番の球（知らせが出終わるのを待っている）
+  const turnHow = ball => game.entering ? 'スタートから第1ゲートへ'
+    : game.reentering ? 'アウトボールを打ち入れ'
+    : `次は${game.nextTargetLabel(ball)}`;
+  const announceTurn = ball => announce(
+    isCpuBall(ball) ? `CPU の番（${game.ballName(ball)}）` : `${game.ballName(ball)}の番！`,
+    `turn-${ball.team}`, turnHow(ball));
+  function openHandoffIfPending() {
+    const ball = pendingTurn;
+    if (!ball || annTimer) return;
+    pendingTurn = null;
+    if (game.winner || ball !== game.currentBall) return; // 待っている間に状況が変わった
+    handoffEl.classList.remove('red', 'white');
+    handoffEl.classList.add(ball.team);
+    document.getElementById('hoBall').textContent = ball.label;
+    document.getElementById('hoTitle').textContent = `${game.teamName(ball.team)}チームの人に渡してね`;
+    document.getElementById('hoSub').textContent = `${game.ballName(ball)}の番・${turnHow(ball)}`;
+    setHelp(false);
+    handoffEl.hidden = false;
+    document.getElementById('hoOk').focus();
+  }
+  const closeHandoff = () => {
+    pendingTurn = null;
+    handoffEl.hidden = true;
+  };
+  document.getElementById('hoOk').addEventListener('click', () => {
+    closeHandoff();
+    announceTurn(game.currentBall);
+  });
+
+  // 番が変わったら、誰の番かを大きく出す（「渡してね」を出すときは、受け取ってから出す）
+  game.on('turn', ({ ball }) => {
+    // リセット直後の最初の番（まだ1打も打っていない）は、渡す必要がない
+    // 「渡してね」は 1台で2人のときだけ（CPU と対戦では出さない）
+    const wantHandoff = match && match.kind === 'pvp' && handoffToggle.checked && game.startedAt !== null && !game.winner;
+    if (!wantHandoff) { announceTurn(ball); return; }
+    pendingTurn = ball;
+    // 止まった瞬間に積まれる知らせもあるので少し待ってから。知らせが出ていれば、出終わってから
+    setTimeout(openHandoffIfPending, GB.Config.handoffDelayMs);
+  });
+  // 勝ったら知らせを出してから、少し待ってスコアボードを開く
+  let winTimer = null;
+  game.on('win', ({ team }) => {
+    announce(`${game.teamName(team)}チームの勝ち！`, 'win');
+    if (!(match && match.kind === 'cpu' && team !== match.human)) confetti(); // CPU に負けたときは降らせない
+    renderer.resetView(); // コート全体を見せる
+    winTimer = setTimeout(openScoreboard, 1600);
+  });
+  game.on('settled', () => {
+    if (game.winner) return;
+    if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.sparkTarget.label}番を飛ばそう`);
+    else if (game.phase === 'continue') announce('継続打撃！', 'info', 'もう1回打てます');
+  });
+
+  game.on('settled', () => {
+    const target = game.sparkTarget;
+    const note = game.outNote; // アウトボールになった球があれば先頭に出す
+    let text;
+    if (game.winner) {
+      text = `${game.turnNote}${game.teamName(game.winner)}チームの勝ち！（「もう一度」で同じ遊び方、「メニュー」で遊び方を選び直し）`;
+    } else if (target) {
+      const rest = game.sparkQueue.length - 1;
+      const more = rest > 0 ? `（このあと残り${rest}球）` : '';
+      text = `${game.ballName(target)}をスパーク打撃：自球から引っ張って離すと、その向きに飛びます${more}`;
+    } else if (game.phase === 'continue') {
+      text = game.continueReason === 'gate'
+        ? 'ゲート通過！ 継続打撃：自球をもう1回打てます'
+        : game.continueReason === 'touch'
+          ? 'タッチした球が上がったのでスパークなし。継続打撃：自球をもう1回打てます'
+          : 'スパーク終了。継続打撃：自球をもう1回打てます';
+    } else {
+      text = turnMessage();
+    }
+    statusEl.textContent = note + text;
+  });
+  game.on('spark', ({ target }) => {
+    statusEl.textContent = `${game.ballName(target)}をスパーク！`;
+  });
+  game.on('touch', ({ target }) => {
+    statusEl.textContent = `${game.ballName(target)}にタッチ！`;
+  });
+  game.on('gate', ({ gateNumber }) => {
+    statusEl.textContent = `第${gateNumber}ゲート通過！ +${GB.Config.score.gate}点`;
+  });
+  game.on('goal', () => {
+    statusEl.textContent = `上がり！ +${GB.Config.score.goal}点`;
+  });
+
+  const restart = () => {
+    clearAnnounce();
+    closeHandoff();
+    behind.abort(); // 振っている途中の打撃が、新しい試合で打たれないように
+    cpuJob = null;  // CPU が考えていた打ち方も捨てる
+    game.reset(); // 「赤1の番！」が出る
+    clearTimeout(winTimer);
+    closeScoreboard();
+    setMode('play');
+    statusEl.textContent = turnMessage();
+  };
+  document.getElementById('againBtn').addEventListener('click', restart); // 同じ遊び方・同じ強さでもう一度
+  statusEl.textContent = turnMessage();
+
+  // ===== 遊び方を選ぶ画面 =====
+  // 開いたときと、HUD の「メニュー」で出す。CPU と対戦のチームと強さは覚えておく
+  const MENU_KEY = 'gb.menu';
+  const menuEl = document.getElementById('menu');
+  const mnBack = document.getElementById('mnBack');
+  const cpuLevels = GB.Config.cpu.levels;
+  const menuPref = (() => {
+    const def = { human: 'red', level: GB.Config.cpu.defaultLevel };
+    try {
+      const saved = JSON.parse(localStorage.getItem(MENU_KEY) || '{}');
+      return {
+        human: saved.human === 'white' ? 'white' : 'red',
+        level: Number.isInteger(saved.level) && saved.level >= 0 && saved.level < cpuLevels.length ? saved.level : def.level,
+      };
+    } catch { return def; }
+  })();
+  const saveMenuPref = () => localStorage.setItem(MENU_KEY, JSON.stringify(menuPref));
+  const teamBtns = [...document.querySelectorAll('#mnTeam button')];
+  const levelBox = document.getElementById('mnLevel');
+  // 選んだボタンを一瞬光らせる（続けて押しても毎回動くように、一度外してから付け直す）
+  const sparkle = btn => {
+    btn.classList.remove('pick');
+    void btn.offsetWidth;
+    btn.classList.add('pick');
+  };
+  const lvBtns = cpuLevels.map((lv, i) => {
+    const btn = el('button', '', lv.name);
+    btn.type = 'button';
+    btn.addEventListener('click', () => { menuPref.level = i; saveMenuPref(); refreshMenu(); sparkle(btn); });
+    btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
+    levelBox.append(btn);
+    return btn;
+  });
+  teamBtns.forEach(btn => {
+    btn.addEventListener('click', () => { menuPref.human = btn.dataset.team; saveMenuPref(); refreshMenu(); sparkle(btn); });
+    btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
+  });
+  // 画面の切り替え：帯が画面を覆っている間（0.3 秒後）に裏で画面を替える。動きを減らす設定ならすぐ替える
+  const wipeEl = document.getElementById('wipe');
+  let wipeTimer = 0;
+  const wipe = change => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+    clearTimeout(wipeTimer);
+    wipeEl.hidden = true;
+    void wipeEl.offsetWidth; // 続けて呼んでも最初から動かす
+    wipeEl.hidden = false;
+    wipeTimer = setTimeout(() => {
+      change();
+      wipeTimer = setTimeout(() => { wipeEl.hidden = true; }, 400);
+    }, 300);
+  };
+  function refreshMenu() {
+    teamBtns.forEach(b => b.classList.toggle('on', b.dataset.team === menuPref.human));
+    lvBtns.forEach((b, i) => b.classList.toggle('on', i === menuPref.level));
+  }
+  const playing = () => match && game.startedAt !== null && !game.winner;
+  const openMenu = () => {
+    refreshMenu();
+    [...teamBtns, ...lvBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
+    mnBack.hidden = !playing(); // 試合の途中なら「試合にもどる」
+    setHelp(false);
+    closeScoreboard();
+    behind.cancel();
+    menuEl.hidden = false;
+  };
+  const startMatch = m => {
+    // 試合の途中で新しい試合を始めるときだけ確かめる（押し間違えで試合が消えないように）
+    if (playing() && !window.confirm('新しい試合を始めますか？\n（今の試合は消えます）')) return;
+    wipe(() => {
+      match = m;
+      menuEl.hidden = true;
+      restart(); // 「赤1の番！」が出る
+    });
+  };
+  document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp' }));
+  document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level }));
+  mnBack.addEventListener('click', () => wipe(() => { menuEl.hidden = true; }));
+  document.getElementById('resetBtn').addEventListener('click', () => wipe(openMenu));
+  openMenu(); // タイトルを閉じると、遊び方を選ぶ画面が出ている
+
+  // ===== タイトル画面 =====
+  // 開いたときと、メニューの「タイトルへ」で出す。押すと少し大きくなりながら消えて、下のメニューが見える
+  const titleEl = document.getElementById('title');
+  const closeTitle = () => {
+    if (titleEl.hidden || titleEl.classList.contains('leaving')) return;
+    titleEl.classList.add('leaving');
+    setTimeout(() => { titleEl.hidden = true; titleEl.classList.remove('leaving'); }, 350);
+  };
+  titleEl.addEventListener('click', closeTitle);
+  titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') closeTitle(); });
+  // 出し直すと、ロゴが跳ねて出る動きもまた最初から始まる
+  document.getElementById('mnTitleBtn').addEventListener('click', () => { titleEl.hidden = false; });
+  // 打順の一覧が折り返して高さが変わることもあるので、画面の大きさではなくキャンバスの大きさの変化を見る
+  new ResizeObserver(() => renderer.resize()).observe(canvas);
+  renderer.resize();
+  new ResizeObserver(() => minimap.resize()).observe(minimapEl);
+  minimap.resize();
+
+  // ===== CPU の番 =====
+  // 打つ機会ごとに：考える（「考え中…」）→ スタートなら置き場所へ球を動かす → カメラとキャラが狙う向きへ回る → 振って打つ。
+  // 人と同じ打ち方（behind の振り → hit）で打つので、打った後の見え方・知らせは人のときと同じ
+  const cpu = new GB.Cpu();
+  const cpuThinkEl = document.getElementById('cpuThink');
+  const cpuThinkText = document.getElementById('cpuThinkText');
+  const cpuMsEl = document.getElementById('cpuMs');
+  // 今の打つ機会の進み具合：null（まだ）/ { stage: 'think'|'place'|'aim'|'fired', since, frames, plan, firedAt }
+  let cpuJob = null;
+  const updateCpu = frameDt => {
+    const mine = !game.winner && isCpuBall(game.currentBall);
+    behind.cpu = mine;
+    if (!mine) { cpuJob = null; cpuThinkEl.hidden = true; return; }
+    if (!game.canShoot()) { cpuJob = null; return; } // 転がっている間。止まったら考え直す
+    const now = performance.now();
+    if (!cpuJob) {
+      cpuJob = { stage: 'think', since: now, frames: 0, plan: null, firedAt: 0 };
+      cpuThinkText.textContent = '🤖 CPU 考え中…';
+      cpuThinkEl.classList.add('thinking');
+      cpuMsEl.textContent = '';
+    }
+    cpuThinkEl.hidden = mode !== 'play';
+    // 地図・メニュー・スコアボードを開いている間は待つ（戻ると続きから）
+    if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden) return;
+    const job = cpuJob;
+    const cfg = GB.Config.cpu;
+
+    if (job.stage === 'think') {
+      // 「考え中…」が画面に出てから考える（考えている間は画面が止まるため）
+      if (++job.frames < 3) return;
+      job.plan = cpu.plan(game, match.level)
+        || { type: 'shoot', ang: behind.cam ? behind.cam.ang : 0, power: 0.3, placeX: null, target: null }; // 念のため
+      cpuThinkEl.classList.remove('thinking');
+      cpuThinkText.textContent = `🤖 CPU（${cfg.levels[match.level].name}）`;
+      if (cfg.showThinkMs) cpuMsEl.textContent = `考えた時間 ${((cpu.lastMs || 0) / 1000).toFixed(2)}秒`;
+      if (job.plan.type === 'spark' && job.plan.target) game.chooseSpark(job.plan.target);
+      job.stage = game.entering && job.plan.placeX != null ? 'place' : 'aim';
+      if (job.stage === 'aim') placing = false;
+      return;
+    }
+    if (job.stage === 'place') {
+      // 置き場所まで球を少しずつ動かす（人が ◀ ▶ を押したときと同じ見え方）
+      const b = game.currentBall;
+      const dx = job.plan.placeX - b.x;
+      const x0 = b.x;
+      if (Math.abs(dx) > 0.005) game.slideStart(Math.sign(dx) * Math.min(Math.abs(dx), 1.5 * frameDt));
+      if (Math.abs(dx) <= 0.005 || b.x === x0) { placing = false; job.stage = 'aim'; }
+      return;
+    }
+    if (job.stage === 'aim') {
+      behind.userAng = job.plan.ang;
+      const da = behind.cam ? Math.atan2(Math.sin(job.plan.ang - behind.cam.ang), Math.cos(job.plan.ang - behind.cam.ang)) : 0;
+      const turned = behind.arrived(game) && Math.abs(da) < 0.01;
+      // 最低 turnMinMs は待つ。カメラが回りきらなくても 4秒で打つ（向きは決めた向きのまま）
+      if (now - job.since < cfg.turnMinMs || (!turned && now - job.since < 4000)) return;
+      behind.cpuFire(job.plan.power, job.plan.ang);
+      job.stage = 'fired';
+      job.firedAt = now;
+      return;
+    }
+    // 打ったのに球が動かなかったとき（念のため）：考え直す
+    if (job.stage === 'fired' && !behind.swing && now - job.firedAt > 1500) cpuJob = null;
+  };
+
+  // 固定タイムステップのゲームループ
+  const dt = GB.Config.physics.fixedDt;
+  let last = performance.now();
+  let acc = 0;
+
+  let wasMoving = false;
+
+  function loop(now) {
+    const frameDt = Math.min((now - last) / 1000, 0.25);
+    acc += frameDt;
+    last = now;
+    while (acc >= dt) {
+      game.update(dt);
+      acc -= dt;
+    }
+
+    // カメラ追従：打った瞬間に追従を再開し、動いている間も止まった後も
+    // 「現在のボール」（止まった後は次に打つボール）を追いかける
+    const moving = !game.isSettled;
+    if (moving && !wasMoving) renderer.resumeFollow();
+    wasMoving = moving;
+    const b = game.currentBall;
+    renderer.follow(b.x, b.y);
+    renderer.updateCamera(frameDt);
+
+    const rolling = !game.isSettled && !behind.isHolding();
+    // 試合が終わったら、全部の球が見える上からの図にする
+    const showBehind = mode === 'play' && !game.winner && (!rolling || rollPref === 'chase');
+    behind.active = showBehind;
+    behind.chase = rollPref === 'chase';
+    updateCpu(frameDt);
+    behind.placing = placing && game.entering && game.canShoot();
+    placeBar.hidden = !(showBehind && behind.placing && !behind.cpu); // CPU の番は人が置き場所を動かせない
+    input.enabled = !showBehind; // 上からの画面では拡大・移動だけできる
+    rollBtn.hidden = !(mode === 'play' && !game.isSettled);
+    behind.update(game, frameDt);
+    updateAimUi(showBehind);
+    if (showBehind) behind.draw(game);
+    else renderer.draw(game);
+    // 演出は今の視点の上に重ねる（後ろからは遠近をつけ、上からは高さを少し上へずらして見せる）
+    effects.draw(renderer.ctx, showBehind
+      ? (x, y, z) => { const p = behind.project(x, y, z); return p && { x: p.x, y: p.y, k: behind.focal / p.d }; }
+      : (x, y, z) => ({ x: renderer.wx(x), y: renderer.wy(y) - z * renderer.scale * 0.5, k: renderer.scale }),
+    showBehind ? 1 : Math.max(1, 40 / renderer.scale));
+    minimapEl.hidden = !showBehind; // 上からの画面のときは、ミニマップは要らない
+    if (showBehind) drawMinimap();
+    if (!scoreboard.hidden) refreshTime();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
