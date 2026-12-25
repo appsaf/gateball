@@ -26,6 +26,8 @@ const PRECACHE = [
   'img/char3.png',
   'img/char4.png',
   'img/char5.png',
+  'img/title-logo.png',
+  'img/title-chars.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/maskable-512.png',
