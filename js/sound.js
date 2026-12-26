@@ -125,9 +125,59 @@ GB.Sound = class Sound {
     this.tone(220, 180, 0.28, 0.18, 'sawtooth');
   }
 
+  // ===== BGM =====
+  // 曲は少しずつ読みながら流す（<audio>）。全体を一度に読み込むとスマホの記憶を使いすぎるため。
+  // 音量は WebAudio の音量でそろえる（iPhone は <audio> の volume を変えられない）。
+  // くり返しは、曲の中のループ位置（LOOPSTART〜LOOPEND）に戻して続ける。
+
+  /** BGM の準備と再生（タップの中で呼ぶ）。設定で消しているときは止める */
+  updateBgm() {
+    const want = this.ctx && !this.opts.muted && this.opts.bgm && !document.hidden;
+    if (!want) { if (this.bgmEl) this.bgmEl.pause(); return; }
+    const B = GB.Sound.BGM;
+    if (!this.bgmEl) {
+      const el = new Audio();
+      if (!el.canPlayType('audio/ogg; codecs="vorbis"')) return; // 鳴らせない端末（古い iPhone など）は BGM なし
+      el.src = B.src;
+      el.preload = 'auto';
+      this.bgmEl = el;
+      try {
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = B.volume;
+        this.ctx.createMediaElementSource(el).connect(this.bgmGain).connect(this.master);
+      } catch (e) { el.volume = B.volume; } // WebAudio を通せないときは <audio> の音量で
+      const tick = () => { // ループ位置の少し手前で、ループの頭へ戻す
+        if (!el.paused && el.currentTime >= B.loopEnd - 0.03) el.currentTime -= B.loopEnd - B.loopStart;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      el.addEventListener('ended', () => { el.currentTime = B.loopStart; el.play().catch(() => {}); });
+    }
+    if (this.bgmEl.paused) this.bgmEl.play().catch(() => {});
+  }
+
+  /** BGM の大きさ（0〜1 を基本の音量にかける）：結果画面では小さくするなど */
+  bgmLevel(k, sec = 0.6) {
+    if (!this.bgmGain) return;
+    const g = this.bgmGain.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(GB.Sound.BGM.volume * k, t + sec);
+  }
+
   /** ボタンの「ポッ」 */
   tap() {
     if (!this.seOn) return;
     this.tone(1000, 700, 0.05, 0.15, 'sine');
   }
+};
+
+// BGM：MusMus「そしてぼくらは駆け出した」（BGM-154 ループ版）。https://musmus.main.jp/info.html
+// 利用の条件として、ゲームの中に「BGM:MusMus」を出す（「？」の中とメニュー）。曲のファイルを素材として配らないこと。
+// ループ位置は曲のファイルの中の LOOPSTART=2209410 / LOOPEND=6443009（44100Hz のサンプル数）を秒にしたもの
+GB.Sound.BGM = {
+  src: 'audio/bgm.ogg',
+  loopStart: 2209410 / 44100,
+  loopEnd: 6443009 / 44100,
+  volume: 0.35,
 };

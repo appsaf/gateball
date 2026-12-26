@@ -1784,3 +1784,8 @@ body {
   #target, #score { padding: 4px 4px; }
   #hud #helpBtn, #hud #soundBtn { width: 38px; }
 }
+
+/* 音 Y-3：BGM の著作権表示（MusMus の利用の条件） */
+.credit { margin: 8px 0 0; font-size: 12px; color: #6b7a72; }
+.credit a { color: inherit; }
+.mn-credit { text-align: center; margin-top: 6px; }
