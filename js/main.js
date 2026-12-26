@@ -35,7 +35,7 @@
     fitBtn.hidden = mode !== 'map';
     // 地図を開いている間は「メニュー」を隠す（スマホで HUD が2段にならない・押し間違いも防ぐ）
     document.getElementById('resetBtn').hidden = mode === 'map';
-    // 「次: 第1ゲート」も隠す（「全体表示」が増える分、点数が切れないように。点数を優先）
+    // 「第1ゲート」も隠す（「全体表示」が増える分、点数が切れないように。点数を優先）
     document.getElementById('target').hidden = mode === 'map';
     if (mode === 'map') renderer.resetView();
     behind.cancel();
@@ -443,9 +443,10 @@
     }
     document.getElementById('rsTime').textContent = refreshTime();
     resultEl.hidden = false;
+    sound.bgmLevel(0.4); // 結果画面では BGM を小さく
     document.getElementById('rsAgain').focus({ preventScroll: true });
   };
-  const closeResult = () => { resultEl.hidden = true; };
+  const closeResult = () => { resultEl.hidden = true; sound.bgmLevel(1); };
   document.getElementById('rsCourt').addEventListener('click', closeResult); // 最後の盤面を見る（下の札の「結果」で戻れる）
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeResult(); });
 
@@ -459,11 +460,11 @@
     refreshOrder();
     refreshScoreboard();
     shotsEl.textContent = game.winner ? '試合終了' : `${game.ballName(game.currentBall)}の番`;
-    scoreEl.textContent = `赤 ${game.scores.red} − ${game.scores.white} 白`; // 短くして、狭い画面でも大きい文字で1段に収める
+    scoreEl.textContent = `赤${game.scores.red}−${game.scores.white}白`; // 空白なしで短く：2桁でも狭い画面の1段に大きい文字で収める
     const total = game.scores.red + game.scores.white;
     if (prevTotal !== null && total > prevTotal) replay(scoreEl, 'hop'); // 点が入ったら跳ねる
     prevTotal = total;
-    targetEl.textContent = game.winner ? '試合終了' : `次: ${game.nextTargetLabel(game.currentBall).replace('ゴールポール', 'ポール')}`;
+    targetEl.textContent = game.winner ? '試合終了' : `${game.nextTargetLabel(game.currentBall).replace('ゴールポール', 'ポール')}`;
     // 試合終了：勝敗の札を残す
     winBar.hidden = !game.winner;
     if (game.winner) {
@@ -532,6 +533,41 @@
   game.on('gate', ({ gateNumber }) => effects.gate(game.gates[gateNumber - 1]));
   game.on('goal', () => effects.goal(game.pole));
   game.on('clack', ({ x, y, speed }) => { if (speed > 0.25) effects.clack(x, y, speed); });
+
+  // 効果音と振動（sound.js）。スマホは最初のタップまで音を出せないので、タップのたびに準備する
+  const sound = new GB.Sound();
+  document.addEventListener('pointerdown', () => { sound.unlock(); sound.updateBgm(); }, true);
+  sound.onChange = () => sound.updateBgm(); // 🔊・BGM の切り替えですぐ止める／流す
+  document.addEventListener('visibilitychange', () => sound.updateBgm()); // アプリを裏に回したら止める
+  document.addEventListener('click', e => { if (e.target.closest('button')) sound.tap(); }, true);
+  // 🔊 ボタン（全部の音と振動をまとめて消す）と、「？」の中の BGM・効果音・振動の切り替え
+  const soundBtn = document.getElementById('soundBtn');
+  const soundBox = document.querySelector('.help-sound');
+  const toggles = { bgm: 'bgmToggle', se: 'seToggle', vibe: 'vibeToggle' };
+  const refreshSound = () => {
+    const m = sound.opts.muted;
+    soundBtn.textContent = m ? '🔇' : '🔊';
+    soundBtn.setAttribute('aria-pressed', String(m));
+    soundBtn.setAttribute('aria-label', m ? '音を出す' : '音を消す');
+    soundBox.classList.toggle('muted', m);
+  };
+  for (const [key, id] of Object.entries(toggles)) {
+    const el = document.getElementById(id);
+    el.checked = sound.opts[key];
+    el.addEventListener('change', () => sound.set(key, el.checked));
+  }
+  soundBtn.addEventListener('click', () => { sound.set('muted', !sound.opts.muted); refreshSound(); });
+  refreshSound();
+  game.on('shot', ({ power }) => sound.hit(power));
+  game.on('spark', ({ power }) => sound.hit(power));
+  game.on('clack', ({ speed }) => sound.clack(speed));
+  game.on('touch', () => sound.touch());
+  game.on('gate', () => sound.gate());
+  game.on('goal', () => sound.goal());
+  game.on('win', () => sound.win());
+  game.on('out', ({ willSpark }) => { if (!willSpark) sound.bad(); });
+  game.on('foul', () => sound.bad());
+  game.on('retry', () => sound.bad());
   game.on('touch', ({ target }) => announce(`${game.ballName(target)}にタッチ！`, 'touch'));
   game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
   game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
