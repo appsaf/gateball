@@ -36,7 +36,8 @@ GB.BehindView = class {
     c.addEventListener('pointerdown', e => this.onDown(e));
     c.addEventListener('pointermove', e => this.onMove(e));
     c.addEventListener('pointerup', e => this.onUp(e));
-    c.addEventListener('pointercancel', () => this.cancel());
+    // 別の指の取り消しで、引いている途中の操作が消えないように、同じ指のときだけ取り消す
+    c.addEventListener('pointercancel', e => { if (this.drag && e.pointerId === this.drag.id) this.cancel(); });
   }
 
   pointerPos(e) {
@@ -66,7 +67,13 @@ GB.BehindView = class {
     if (!d || e.pointerId !== d.id) return;
     const p = this.pointerPos(e);
     if (d.mode === 'turn') {
-      // 右へドラッグすると右を向く
+      // 右へドラッグすると右を向く。少し触っただけで狙いがずれないよう、turnDeadPx 動くまでは回さず、
+      // 越えたらその位置から回し始める（急に向きが跳ばないように）
+      if (!d.turning) {
+        if (Math.abs(p.x - d.x) < GB.Config.shot.turnDeadPx) return;
+        d.turning = true;
+        d.x = p.x;
+      }
       this.userAng = d.startAng + (p.x - d.x) * GB.Config.shot.turnRadPerPx;
       this.cam.ang = this.userAng;
     } else {
