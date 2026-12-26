@@ -155,6 +155,23 @@
       const gate = behind.targetOf(game, b);
       const gateLabel = game.nextTargetLabel(b);
       const row = el('div', 'aim-options');
+      if (spark && spark.team === b.team) {
+        // 味方の球のスパーク：その球の次のゲート（ポール）へ送るのを先頭に。自分のゲートの札は出さない
+        const sendLabel = game.nextTargetLabel(spark);
+        const pole = sendLabel.includes('ポール');
+        row.classList.add('four');
+        row.append(
+          optionCard(pole ? 'pole' : 'gate', '送る', `${sendLabel}・${meters(distTo(behind.targetOf(game, spark)))}`,
+            () => choose({ kind: 'send' })),
+          optionCard('out', 'ラインの外へ', (o => `第${o.n}ライン・${meters(Math.max(o.dist, 0))}`)(GB.BehindView.nearestOut(b)),
+            () => choose({ kind: 'out' })),
+          optionCard('ball', 'ボール', balls.length ? '当ててスパーク' : '球がない', () => renderPicker('ball'), balls.length === 0),
+          optionCard('corner', 'コーナー', '角へ寄せる', () => renderPicker('corner')),
+        );
+        card.append(row);
+        aimPicker.replaceChildren(card);
+        return;
+      }
       if (spark) {
         // スパークのときだけ：いちばん近いラインの外へ出す
         const o = GB.BehindView.nearestOut(b);

@@ -268,6 +268,11 @@ GB.BehindView = class {
       const o = GB.BehindView.nearestOut(b);
       return { x: o.x, y: o.y, dir: null, label: `第${o.n}ラインの外` };
     }
+    // 味方の球のスパーク：その球の次のゲート（ポール）へ送る。選ぶ前もこれを狙っておく
+    const t = game.phase === 'spark' ? game.sparkTarget : null;
+    if (t && (a ? a.kind === 'send' : t.team === b.team)) {
+      return { ...this.targetOf(game, t), label: `${game.ballName(t)}を${game.nextTargetLabel(t)}へ` };
+    }
     return { ...this.targetOf(game, b), label: game.nextTargetLabel(b) };
   }
 
