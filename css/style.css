@@ -177,16 +177,18 @@ body {
 
 #viewBtn:hover, #resetBtn:hover { background: var(--navy-soft); }
 
-/* 打順の一覧：黒い帯の小さい得点計（球の番号＋液晶風の得点）。押すとスコアボード */
+/* 打順の一覧：白いカードに紺のふちの小さい得点計（球の丸＋得点の丸い札）。押すとスコアボード */
 #order {
   display: flex;
   align-self: flex-start;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 8px;
-  border-radius: 12px;
-  background: linear-gradient(160deg, #2b2d2f, #141516 60%, #0c0d0e);
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 5px 8px;
+  border: 3px solid var(--navy);
+  border-radius: 18px; /* 2段に折り返しても形が崩れないよう、まんまるにはしない */
+  background: #fff;
+  box-shadow: var(--pop-shadow);
+  font-family: var(--pop-font);
   font-size: 13px;
   cursor: pointer;
 }
@@ -206,8 +208,9 @@ body {
   min-width: 1.7em;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #fff;
-  color: #13235b;
+  background: var(--navy-soft);
+  box-shadow: inset 0 0 0 2px var(--navy);
+  color: var(--navy);
   font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", system-ui, sans-serif;
   font-size: 15px;
   font-weight: 900;
@@ -237,12 +240,13 @@ body {
 .chip.white .num {
   background: radial-gradient(circle at 35% 30%, #fff, #f1f1f1 60%, #cfd4d1);
   color: #d62f35; /* 白い球の番号は赤い字 */
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 0 0 1.5px var(--navy);
 }
 
-/* 今の番：黄色い枠と、ゆっくり光る輪 */
+/* 今の番：スコアボードと同じ黄色い太い輪と、ゆっくり光る輪 */
 .chip.current {
-  border-color: #ffd23f;
+  border-color: var(--yellow);
+  background: #fff6cc;
   animation: glow 1.6s ease-in-out infinite;
 }
 
