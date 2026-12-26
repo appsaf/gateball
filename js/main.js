@@ -531,7 +531,7 @@
   game.on('gate', ({ gateNumber }) => effects.gate(game.gates[gateNumber - 1]));
   game.on('goal', () => effects.goal(game.pole));
   game.on('clack', ({ x, y, speed }) => { if (speed > 0.25) effects.clack(x, y, speed); });
-  game.on('touch', ({ target }) => announce(`${target.label}番にタッチ！`, 'touch'));
+  game.on('touch', ({ target }) => announce(`${game.ballName(target)}にタッチ！`, 'touch'));
   game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
   game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
   game.on('reverse', ({ gateNumber }) => {
@@ -606,7 +606,7 @@
   });
   game.on('settled', () => {
     if (game.winner) return;
-    if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.sparkTarget.label}番を飛ばそう`);
+    if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.ballName(game.sparkTarget)}を飛ばそう`);
     else if (game.phase === 'continue') announce('継続打撃！', 'info', 'もう1回打てます');
   });
 
@@ -619,7 +619,7 @@
     } else if (target) {
       const rest = game.sparkQueue.length - 1;
       const more = rest > 0 ? `（このあと残り${rest}球）` : '';
-      text = `${game.ballName(target)}をスパーク打撃：自球から引っ張って離すと、その向きに飛びます${more}`;
+      text = `${game.ballName(target)}をスパーク打撃：球から下へ引いて上へはじくと、その向きに飛びます${more}`;
     } else if (game.phase === 'continue') {
       text = game.continueReason === 'gate'
         ? 'ゲート通過！ 継続打撃：自球をもう1回打てます'
