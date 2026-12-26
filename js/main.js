@@ -35,7 +35,7 @@
     fitBtn.hidden = mode !== 'map';
     // 地図を開いている間は「メニュー」を隠す（スマホで HUD が2段にならない・押し間違いも防ぐ）
     document.getElementById('resetBtn').hidden = mode === 'map';
-    // 「次: 第1ゲート」も隠す（「全体表示」が増える分、点数が切れないように。点数を優先）
+    // 「第1ゲート」も隠す（「全体表示」が増える分、点数が切れないように。点数を優先）
     document.getElementById('target').hidden = mode === 'map';
     if (mode === 'map') renderer.resetView();
     behind.cancel();
@@ -459,11 +459,11 @@
     refreshOrder();
     refreshScoreboard();
     shotsEl.textContent = game.winner ? '試合終了' : `${game.ballName(game.currentBall)}の番`;
-    scoreEl.textContent = `赤 ${game.scores.red} − ${game.scores.white} 白`; // 短くして、狭い画面でも大きい文字で1段に収める
+    scoreEl.textContent = `赤${game.scores.red}−${game.scores.white}白`; // 空白なしで短く：2桁でも狭い画面の1段に大きい文字で収める
     const total = game.scores.red + game.scores.white;
     if (prevTotal !== null && total > prevTotal) replay(scoreEl, 'hop'); // 点が入ったら跳ねる
     prevTotal = total;
-    targetEl.textContent = game.winner ? '試合終了' : `次: ${game.nextTargetLabel(game.currentBall).replace('ゴールポール', 'ポール')}`;
+    targetEl.textContent = game.winner ? '試合終了' : `${game.nextTargetLabel(game.currentBall).replace('ゴールポール', 'ポール')}`;
     // 試合終了：勝敗の札を残す
     winBar.hidden = !game.winner;
     if (game.winner) {
@@ -537,6 +537,24 @@
   const sound = new GB.Sound();
   document.addEventListener('pointerdown', () => sound.unlock(), true);
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.tap(); }, true);
+  // 🔊 ボタン（全部の音と振動をまとめて消す）と、「？」の中の BGM・効果音・振動の切り替え
+  const soundBtn = document.getElementById('soundBtn');
+  const soundBox = document.querySelector('.help-sound');
+  const toggles = { bgm: 'bgmToggle', se: 'seToggle', vibe: 'vibeToggle' };
+  const refreshSound = () => {
+    const m = sound.opts.muted;
+    soundBtn.textContent = m ? '🔇' : '🔊';
+    soundBtn.setAttribute('aria-pressed', String(m));
+    soundBtn.setAttribute('aria-label', m ? '音を出す' : '音を消す');
+    soundBox.classList.toggle('muted', m);
+  };
+  for (const [key, id] of Object.entries(toggles)) {
+    const el = document.getElementById(id);
+    el.checked = sound.opts[key];
+    el.addEventListener('change', () => sound.set(key, el.checked));
+  }
+  soundBtn.addEventListener('click', () => { sound.set('muted', !sound.opts.muted); refreshSound(); });
+  refreshSound();
   game.on('shot', ({ power }) => sound.hit(power));
   game.on('spark', ({ power }) => sound.hit(power));
   game.on('clack', ({ speed }) => sound.clack(speed));

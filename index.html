@@ -31,8 +31,15 @@
       </ul>
       <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
       <label class="help-option"><input type="checkbox" id="handoffToggle" checked> 番が変わったら「渡してね」画面を出す</label>
+      <!-- 音の切り替え（覚えておく）。上の 🔊 ボタンは全部まとめて消す -->
+      <div class="help-sound">
+        <label class="help-option"><input type="checkbox" id="bgmToggle" checked> BGM</label>
+        <label class="help-option"><input type="checkbox" id="seToggle" checked> 効果音</label>
+        <label class="help-option"><input type="checkbox" id="vibeToggle" checked> 振動</label>
+      </div>
     </div>
-    <span id="target">次: 第1ゲート</span>
+    <button id="soundBtn" type="button" aria-label="音を消す" aria-pressed="false">🔊</button>
+    <span id="target">第1ゲート</span>
     <span id="score" role="button" tabindex="0" title="スコアボードを開く">得点: 0</span>
     <span id="shots">打数: 0</span>
     <button id="viewBtn" type="button">マップ</button>

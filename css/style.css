@@ -1757,3 +1757,30 @@ body {
 /* タイトル：キャラの足元が「タップしてはじめる」に重ならないよう、少し上げる */
 .tt-chars { bottom: calc(14% + 16px); }
 @media (max-height: 500px) { .tt-chars { bottom: 20%; } }
+
+/* 音 Y-2：HUD の 🔊 ボタン（「？」と同じ丸）と、「？」の中の BGM・効果音・振動の切り替え */
+#hud #soundBtn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+}
+#hud #soundBtn[aria-pressed="true"] { background: var(--navy-soft); opacity: 0.8; }
+.help-sound { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 8px; padding-top: 2px; border-top: 1px solid #e4e9e5; }
+.help-sound .help-option { border-top: none; margin-top: 6px; padding-top: 0; }
+.help-sound.muted { opacity: 0.45; }
+/* 🔊 を足したぶん、狭い画面では HUD のすき間・ボタンと札の横の余白を詰める（目標と得点を省かせない） */
+@media (max-width: 600px) {
+  #hud { column-gap: 3px; padding-left: 3px; padding-right: 3px; }
+  #hud #viewBtn, #hud #resetBtn, #hud #fitBtn { padding: 0 6px; }
+  #target, #score { padding: 4px 5px; }
+}
+@media (max-width: 370px) {
+  #hud { column-gap: 2px; padding-left: 2px; padding-right: 2px; }
+  #hud #viewBtn, #hud #resetBtn, #hud #fitBtn { padding: 0 4px; }
+  #target, #score { padding: 4px 4px; }
+  #hud #helpBtn, #hud #soundBtn { width: 38px; }
+}
