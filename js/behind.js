@@ -1211,6 +1211,7 @@ GB.BehindView = class {
     this.groundRectLine(-h, -h, width + h, height + h, lineWidth, '#fff');
 
     this.drawFence(o + 2.0);
+    this.drawPalms();
 
     // 遠くほど白くかすむ
     const ctx = this.ctx;
@@ -1221,6 +1222,99 @@ GB.BehindView = class {
     haze.addColorStop(1, 'rgba(196,233,251,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, hy, this.W, hh);
+  }
+
+  /**
+   * 砂浜のヤシの木の位置（毎回同じ）。コートの線から 4〜5.5m 外のぐるりに、だいたい 6m おき。
+   * { x, y, h（高さ m）, lx, ly（傾く向き）, lean（てっぺんのずれ m）, seed }
+   */
+  static palms() {
+    if (GB.BehindView.palmList) return GB.BehindView.palmList;
+    const { width: w, height: h, outfield: o } = GB.Config.court;
+    const rand = k => { const v = Math.sin(k * 78.233 + 1.7) * 43758.5453; return v - Math.floor(v); };
+    const m = o + 3.5;
+    const x1 = -m, y1 = -m, x2 = w + m, y2 = h + m;
+    const sides = [[x1, y1, x2, y1, 0, -1], [x2, y1, x2, y2, 1, 0], [x2, y2, x1, y2, 0, 1], [x1, y2, x1, y1, -1, 0]];
+    const list = [];
+    let k = 0;
+    for (const [ax, ay, bx, by, nx, ny] of sides) {
+      const len = Math.hypot(bx - ax, by - ay);
+      const n = Math.max(2, Math.round(len / 6));
+      for (let i = 0; i < n; i++, k++) {
+        const t = (i + 0.3 + rand(k) * 0.4) / n;
+        const out = rand(k + 50) * 1.5;                       // 外へ 0〜1.5m ずらす
+        const a = Math.atan2(ny, nx) + (rand(k + 90) - 0.5) * 1.6; // だいたい海の方へ傾く
+        list.push({
+          x: ax + (bx - ax) * t + nx * out, y: ay + (by - ay) * t + ny * out,
+          // 実物より低め（カメラが低いので、本物の高さだと葉が画面の上に切れる）
+          h: 2.2 + rand(k + 20) * 1.2, lx: Math.cos(a), ly: Math.sin(a), lean: 0.3 + rand(k + 30) * 0.6, seed: k,
+        });
+      }
+    }
+    return (GB.BehindView.palmList = list);
+  }
+
+  /** ヤシの木を遠い順に描く（幹は少し曲がって傾き、てっぺんから葉が垂れる）。遠いほどうすく */
+  drawPalms() {
+    const ctx = this.ctx;
+    const items = [];
+    for (const p of GB.BehindView.palms()) {
+      const base = this.project(p.x, p.y, 0);
+      if (base) items.push({ p, base });
+    }
+    items.sort((a, b) => b.base.d - a.base.d);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const { p, base } of items) {
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6, off = p.lean * t * t;
+        const q = this.project(p.x + p.lx * off, p.y + p.ly * off, p.h * t);
+        if (!q) break;
+        pts.push(q);
+      }
+      if (pts.length < 7) continue;
+      const k = this.focal / base.d; // 1m が何 px か
+      ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.35 - base.d / 45));
+      // 影（砂の上、斜め右下へ）
+      this.groundLine(p.x, p.y, p.x + 1.2, p.y + 0.9, 0.25, 'rgba(120,100,60,0.18)');
+      // 幹：根元は太く、上は細く。ところどころに節の線
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = i % 2 ? '#9c6f43' : '#b07f50';
+        ctx.lineWidth = Math.max(1.5, k * (0.3 - i * 0.025));
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+        ctx.stroke();
+      }
+      // 葉：てっぺんから放射状に、先が垂れる葉を7枚（濃い緑の上に明るい緑）
+      const top = pts[6];
+      const L = k * 2.1;
+      for (const [color, shrink] of [['#23803d', 1], ['#43b155', 0.78]]) {
+        ctx.fillStyle = color;
+        for (let j = 0; j < 7; j++) {
+          const a = Math.PI * (1.05 + (j / 6) * 0.9) + Math.sin(p.seed * 3 + j) * 0.12 + (j % 2 ? 0 : Math.PI); // 上半分と、垂れる下側
+          const len = L * shrink * (j % 2 ? 1 : 0.85);
+          const ex = top.x + Math.cos(a) * len, ey = top.y + Math.sin(a) * len * 0.55 + len * 0.35; // 先は下へ垂れる
+          const cx = top.x + Math.cos(a) * len * 0.55, cy = top.y + Math.sin(a) * len * 0.55 - len * 0.12;
+          const wdt = len * 0.16;
+          const nx = -Math.sin(a) * wdt, ny = Math.cos(a) * wdt;
+          ctx.beginPath();
+          ctx.moveTo(top.x, top.y);
+          ctx.quadraticCurveTo(cx + nx, cy + ny, ex, ey);
+          ctx.quadraticCurveTo(cx - nx, cy - ny, top.x, top.y);
+          ctx.fill();
+        }
+      }
+      // ヤシの実
+      ctx.fillStyle = '#6b4a26';
+      for (const dx of [-0.12, 0.1]) {
+        ctx.beginPath();
+        ctx.arc(top.x + dx * k, top.y + 0.1 * k, Math.max(1.5, k * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** コートを囲む低い白い柵（コートの線から m だけ外）：1m ごとの杭と2本の横木。遠いほどうすく */
