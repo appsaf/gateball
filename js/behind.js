@@ -1023,7 +1023,49 @@ GB.BehindView = class {
       ctx.fill();
     };
     tree(5, 10, 16, '#b6d8b0');
-    tree(9, 6, 9, '#8fc08a');
+    tree(9, 6, 9, '#a3cc9d');
+
+    // 雲：方角に固定して、向きを変えると流れる（ごくゆっくり動く）
+    const halfW = Math.atan((W / 2) / this.focal) + 0.4;
+    const along = b => { // 方角 b が画面のどこに映るか（見えなければ null）
+      let da = Math.atan2(Math.sin(b - this.cam.ang), Math.cos(b - this.cam.ang));
+      if (Math.abs(da) > halfW) return null;
+      return W / 2 + this.focal * Math.tan(da);
+    };
+    const rand = k => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    if (hy > 30) {
+      const drift = performance.now() / 600000;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      for (let i = 0; i < 9; i++) {
+        const x = along((i / 9) * Math.PI * 2 + rand(i) * 0.5 + drift);
+        if (x === null) continue;
+        const y = hy * (0.22 + rand(i + 20) * 0.4);
+        const sz = (14 + rand(i + 40) * 16) * Math.min(1.4, this.focal / 400);
+        ctx.beginPath();
+        ctx.ellipse(x, y, sz * 1.6, sz * 0.55, 0, 0, Math.PI * 2);
+        ctx.arc(x - sz * 0.6, y - sz * 0.25, sz * 0.6, 0, Math.PI * 2);
+        ctx.arc(x + sz * 0.3, y - sz * 0.45, sz * 0.75, 0, Math.PI * 2);
+        ctx.arc(x + sz * 1.0, y - sz * 0.1, sz * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 手前の木の並び：丸い木を方角ごとに並べる（明るい側を左上に）
+    const step = 0.06;
+    const k0 = Math.floor((this.cam.ang - halfW) / step), k1 = Math.ceil((this.cam.ang + halfW) / step);
+    for (let k = k0; k <= k1; k++) {
+      const x = along(k * step + rand(k) * step * 0.6);
+      if (x === null) continue;
+      const r = 8 + rand(k + 7) * 8;
+      ctx.fillStyle = '#6fae6a';
+      ctx.beginPath();
+      ctx.arc(x, hy - r * 0.8, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.beginPath();
+      ctx.arc(x - r * 0.3, hy - r * 1.05, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 場外の地面
     ctx.fillStyle = '#cfdcc8';
@@ -1034,11 +1076,21 @@ GB.BehindView = class {
     const { width, height, outfield, lineWidth } = GB.Config.court;
     const o = outfield;
 
-    this.fillRect(-o, -o, width + o, height + o, '#7cc46a'); // 外野
-    this.fillRect(0, 0, width, height, '#5fb553');           // 内野
-    // 芝刈りの縞（1m 幅を 2m ごと）
-    for (let x = -Math.ceil(o); x < width + o; x += 2) {
-      this.fillRect(Math.max(x, -o), -o, Math.min(x + 1, width + o), height + o, 'rgba(255,255,255,0.06)');
+    // コートの周りの土の縁（外側のふちは少し濃く）
+    const sand = 1.2;
+    this.fillRect(-o - sand, -o - sand, width + o + sand, height + o + sand, '#dcc89e');
+    this.groundRectLine(-o - sand, -o - sand, width + o + sand, height + o + sand, 0.12, 'rgba(160,125,70,0.35)');
+    this.groundRectLine(-o - 0.06, -o - 0.06, width + o + 0.06, height + o + 0.06, 0.12, 'rgba(120,95,50,0.25)'); // 芝との境目の影
+    this.fillRect(-o, -o, width + o, height + o, '#74c063'); // 外野
+    this.fillRect(0, 0, width, height, '#58b14c');           // 内野
+    // 芝刈りの帯：縦の帯（明るい・暗いを交互に）に、うすい横の帯を重ねて格子に見せる
+    const band = 1.25;
+    for (let i = 0, x = -o; x < width + o; i++, x += band) {
+      const x2 = Math.min(x + band, width + o);
+      this.fillRect(x, -o, x2, height + o, i % 2 ? 'rgba(0,60,10,0.07)' : 'rgba(255,255,255,0.09)');
+    }
+    for (let j = 0, y = -o; y < height + o; j++, y += band * 2) {
+      if (j % 2) this.fillRect(-o, y, width + o, Math.min(y + band * 2, height + o), 'rgba(255,255,255,0.05)');
     }
     // スタートエリア
     const sa = GB.Config.startArea;
@@ -1047,25 +1099,100 @@ GB.BehindView = class {
     if (this.placing) this.groundRectLine(sa.x1, sa.y1, sa.x2, sa.y2, 0.035, 'rgba(255,225,77,0.95)');
     else this.groundRectLine(sa.x1, sa.y1, sa.x2, sa.y2, 0.02, 'rgba(255,255,255,0.9)');
     // アウトサイドライン・インサイドライン
-    this.groundRectLine(-o, -o, width + o, height + o, lineWidth * 0.6, 'rgba(255,255,255,0.55)');
+    this.groundRectLine(-o, -o, width + o, height + o, lineWidth * 0.7, 'rgba(255,255,255,0.85)');
     // インサイドライン：上からの図と同じく、ラインの内側の縁がコートの境目（ラインの幅はコートの外側）
     const h = lineWidth / 2;
     this.groundRectLine(-h, -h, width + h, height + h, lineWidth, '#fff');
 
+    this.drawFence(o + 2.0);
+
     // 遠くほど白くかすむ
     const ctx = this.ctx;
     const hy = this.horizonY;
-    const hh = this.H * 0.08;
+    const hh = this.H * 0.12;
     const haze = ctx.createLinearGradient(0, hy, 0, hy + hh);
-    haze.addColorStop(0, 'rgba(232,244,238,0.7)');
+    haze.addColorStop(0, 'rgba(232,244,238,0.75)');
     haze.addColorStop(1, 'rgba(232,244,238,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, hy, this.W, hh);
   }
 
+  /** コートを囲む低い白い柵（コートの線から m だけ外）：1m ごとの杭と2本の横木。遠いほどうすく */
+  drawFence(m) {
+    const { width, height } = GB.Config.court;
+    const ctx = this.ctx;
+    const x1 = -m, y1 = -m, x2 = width + m, y2 = height + m;
+    const pts = [];
+    const side = (ax, ay, bx, by) => {
+      const n = Math.round(Math.hypot(bx - ax, by - ay));
+      for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
+    };
+    side(x1, y1, x2, y1); side(x2, y1, x2, y2); side(x2, y2, x1, y2); side(x1, y2, x1, y1);
+    const hTop = 0.45, hMid = 0.22;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      const a0 = this.project(ax, ay, 0), aT = this.project(ax, ay, hTop);
+      const bT = this.project(bx, by, hTop), aM = this.project(ax, ay, hMid), bM = this.project(bx, by, hMid);
+      if (!a0 || !aT) continue;
+      const alpha = Math.max(0.25, Math.min(1, 1.2 - a0.d / 30));
+      ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+      if (bT && bM) { // 横木
+        ctx.lineWidth = this.thick(0.05, a0.d, 1);
+        ctx.beginPath();
+        ctx.moveTo(aT.x, aT.y); ctx.lineTo(bT.x, bT.y);
+        ctx.moveTo(aM.x, aM.y); ctx.lineTo(bM.x, bM.y);
+        ctx.stroke();
+      }
+      ctx.lineWidth = this.thick(0.07, a0.d, 1.2); // 杭
+      ctx.beginPath();
+      ctx.moveTo(a0.x, a0.y); ctx.lineTo(aT.x, aT.y);
+      ctx.stroke();
+    }
+  }
+
   /** 縦の棒や線の太さ：実際の太さを映した大きさ。ただし細くなりすぎない */
   thick(realW, d, min) {
     return Math.max(min, (this.focal * realW) / d);
+  }
+
+  /** 目標を光らせる強さ（0〜1）：ゆっくり明るくなったり暗くなったりする */
+  glow() {
+    return 0.5 + 0.5 * Math.sin(performance.now() / 260);
+  }
+
+  /** 縦の棒・横の棒をつないだ線を、紺のふち・白い本体・光の筋の3重で描く（芝の上でもくっきり見える） */
+  strokeBar(pts, w, active) {
+    const ctx = this.ctx;
+    const path = () => {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (active) { // 目標：黄色い光の輪
+      path();
+      ctx.strokeStyle = `rgba(255,214,51,${0.35 + 0.35 * this.glow()})`;
+      ctx.lineWidth = w + Math.max(8, w * 2.2);
+      ctx.stroke();
+    }
+    path();
+    ctx.strokeStyle = 'rgba(19,35,91,0.75)';
+    ctx.lineWidth = w + Math.max(2, w * 0.6);
+    ctx.stroke();
+    path();
+    ctx.strokeStyle = active ? '#fff6c2' : '#ffffff';
+    ctx.lineWidth = w;
+    ctx.stroke();
+    if (w >= 3) { // 近いときだけ、棒の左側に光の筋
+      ctx.save();
+      ctx.translate(-w * 0.18, -w * 0.1);
+      path();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = w * 0.3;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   drawGate(g, active) {
@@ -1077,38 +1204,48 @@ GB.BehindView = class {
     if (!a || !at || !b || !bt) return; // カメラの後ろ
 
     // 目標ゲートは足元を黄色く光らせる
-    if (active) this.groundLine(p1.x, p1.y, p2.x, p2.y, 0.08, 'rgba(255,225,77,0.75)');
-    // 影（右下へ少し落とす）
-    this.groundLine(p1.x + 0.02, p1.y + 0.03, p2.x + 0.02, p2.y + 0.03, 0.02, 'rgba(20,50,25,0.25)');
+    if (active) this.groundLine(p1.x, p1.y, p2.x, p2.y, 0.1, `rgba(255,225,77,${0.5 + 0.35 * this.glow()})`);
+    // 影（右下へ少し落とす）。足元には小さな丸い影
+    this.groundLine(p1.x + 0.02, p1.y + 0.03, p2.x + 0.02, p2.y + 0.03, 0.025, 'rgba(20,50,25,0.28)');
+    this.groundCircle(p1.x, p1.y, 0.02, 'rgba(20,50,25,0.3)');
+    this.groundCircle(p2.x, p2.y, 0.02, 'rgba(20,50,25,0.3)');
 
     const d = (a.d + b.d) / 2;
-    ctx.lineWidth = this.thick(GB.Config.gate.postRadius * 2, d, 1.5);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = active ? '#fff3a6' : '#f7f9f7';
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(at.x, at.y);
-    ctx.lineTo(bt.x, bt.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+    this.strokeBar([a, at, bt, b], this.thick(GB.Config.gate.postRadius * 2, d, 2.2), active);
 
-    // 番号の札：ゲートの上に浮かべる
-    const lp = this.project(g.x, g.y, gh + 0.18);
+    // 番号の札：ゲートの上に浮かべる。紺のふちの丸（目標は黄色で少し大きく、上下にゆれる）
+    const lp = this.project(g.x, g.y, gh + 0.2);
     if (!lp) return;
-    const fs = Math.round(Math.min(22, Math.max(11, this.focal * 0.12 / lp.d)));
+    let fs = Math.round(Math.min(24, Math.max(12, this.focal * 0.13 / lp.d)));
+    let y = lp.y;
+    if (active) { fs = Math.round(fs * 1.15); y -= 3 * this.glow(); }
+    const r = fs * 0.85;
+    // 札からゲートの真ん中へ細い線（どのゲートの札か分かるように）
+    const mid = this.project(g.x, g.y, gh);
+    if (mid && mid.y - (y + r) > 4) {
+      ctx.strokeStyle = active ? 'rgba(255,214,51,0.9)' : 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lp.x, y + r);
+      ctx.lineTo(mid.x, mid.y - 2);
+      ctx.stroke();
+    }
     ctx.beginPath();
-    ctx.arc(lp.x, lp.y, fs * 0.85, 0, Math.PI * 2);
-    ctx.fillStyle = active ? '#ffe14d' : 'rgba(255,255,255,0.9)';
+    ctx.arc(lp.x, y + 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(19,35,91,0.3)'; // 札の影
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(lp.x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = active ? '#ffd23f' : '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#13235b';
+    ctx.lineWidth = Math.max(2, fs * 0.14);
     ctx.stroke();
-    ctx.fillStyle = active ? '#4a3b00' : '#2f5a35';
-    ctx.font = `800 ${fs}px ${GB.Renderer.FONT}`;
+    ctx.fillStyle = '#13235b';
+    ctx.font = `900 ${fs}px ${GB.Renderer.FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(g.index + 1), lp.x, lp.y + 1);
+    ctx.fillText(String(g.index + 1), lp.x, y + 1);
   }
 
   drawPole(p, active) {
@@ -1116,18 +1253,47 @@ GB.BehindView = class {
     const { radius, height } = GB.Config.pole;
     const bot = this.project(p.x, p.y, 0), top = this.project(p.x, p.y, height);
     if (!bot || !top) return;
-    if (active) this.groundCircle(p.x, p.y, 0.12, 'rgba(255,225,77,0.6)');
-    this.groundLine(p.x, p.y, p.x + 0.06, p.y + 0.09, 0.02, 'rgba(20,50,25,0.25)'); // 影
+    if (active) {
+      this.groundCircle(p.x, p.y, 0.16, `rgba(255,225,77,${0.35 + 0.3 * this.glow()})`);
+      this.groundCircle(p.x, p.y, 0.09, 'rgba(255,225,77,0.6)');
+    }
+    this.groundLine(p.x, p.y, p.x + 0.06, p.y + 0.09, 0.03, 'rgba(20,50,25,0.28)'); // 影
+    this.groundCircle(p.x, p.y, radius * 1.6, 'rgba(20,50,25,0.3)');
 
-    const w = this.thick(radius * 2, bot.d, 2.5);
-    const g = ctx.createLinearGradient(bot.x - w / 2, 0, bot.x + w / 2, 0);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(1, '#c9cfcb');
-    ctx.fillStyle = g;
-    ctx.fillRect(bot.x - w / 2, top.y, w, bot.y - top.y);
-    // てっぺんの赤
-    ctx.fillStyle = '#e5484d';
-    ctx.fillRect(top.x - w / 2, top.y, w, Math.max(2, (bot.y - top.y) * 0.15));
+    const w = this.thick(radius * 2, bot.d, 4);
+    const h = bot.y - top.y;
+    const x0 = bot.x - w / 2;
+    // 目標：黄色い光の柱
+    if (active) {
+      ctx.fillStyle = `rgba(255,214,51,${0.3 + 0.3 * this.glow()})`;
+      const pad = Math.max(5, w * 0.8);
+      ctx.beginPath();
+      ctx.roundRect(x0 - pad, top.y - pad, w + pad * 2, h + pad * 2, pad);
+      ctx.fill();
+    }
+    // 紺のふち
+    const edge = Math.max(1.5, w * 0.15);
+    ctx.fillStyle = 'rgba(19,35,91,0.8)';
+    ctx.beginPath();
+    ctx.roundRect(x0 - edge, top.y - edge, w + edge * 2, h + edge, [w / 2 + edge, w / 2 + edge, 0, 0]);
+    ctx.fill();
+    // 赤白の縞（上から赤・白・赤・白・赤）。丸みは横のグラデーションで
+    const bands = 5;
+    for (let i = 0; i < bands; i++) {
+      const y1 = top.y + (h * i) / bands, y2 = top.y + (h * (i + 1)) / bands;
+      const red = i % 2 === 0;
+      const gr = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+      gr.addColorStop(0, red ? '#ff7a7e' : '#ffffff');
+      gr.addColorStop(0.45, red ? '#e5484d' : '#f3f5f4');
+      gr.addColorStop(1, red ? '#a92328' : '#b9c1bd');
+      ctx.fillStyle = gr;
+      ctx.fillRect(x0, y1, w, y2 - y1 + 0.5);
+    }
+    // てっぺんの丸いふた
+    ctx.beginPath();
+    ctx.ellipse(top.x, top.y, w / 2, Math.max(1.5, w * 0.22), 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff8a8d';
+    ctx.fill();
   }
 
   drawBall(b, faded, current, marked) {
