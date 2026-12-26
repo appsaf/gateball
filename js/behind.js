@@ -87,13 +87,25 @@ GB.BehindView = class {
     d.last = { y: p.y, t };
     const cur = Math.max(0, p.y - d.y);
     d.history = (d.history || []).filter(h => t - h.t <= GB.Config.shot.pullLookbackMs);
+    d.history.push({ t, pull: cur, up });
     if (d.locked && up < 0) d.locked = false;
     if (!d.locked && up >= GB.Config.shot.flickLockSpeed) {
       d.locked = true;
-      d.pull = Math.max(d.pull, ...d.history.map(h => h.pull));
+      d.pull = this.flickStartPull(d.history);
     }
     if (!d.locked) d.pull = cur;
-    d.history.push({ t, pull: cur });
+  }
+
+  /**
+   * はじき始めの引いた長さ：新しい方から、上向きの速さが下がっていく間（＝加速の途中）だけさかのぼり、
+   * 加速が始まった所（止まっていた所・ゆっくり戻していた所）の長さを使う。
+   * 一番深い所まで戻すと、少し戻して微調整してからすぐはじいたとき、表示より強く飛んでしまうため
+   */
+  flickStartPull(history) {
+    const tol = GB.Config.shot.flickAccelTol;
+    let i = history.length - 1;
+    while (i > 0 && history[i - 1].up < history[i].up - tol) i--;
+    return history[i].pull;
   }
 
   /** 引いた長さの割合（0〜1） */
