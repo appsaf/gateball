@@ -121,6 +121,34 @@ GB.Renderer = class {
     ctx.fillStyle = '#dbe5d6';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
+    // 後ろからの視点と同じく、周りに土の縁と低い白い柵
+    const sand = 1.2, fence = outfield + 2.0;
+    const sx0 = this.wx(-outfield - sand), sy0 = this.wy(-outfield - sand);
+    const sw = (width + (outfield + sand) * 2) * s, sh = (height + (outfield + sand) * 2) * s;
+    ctx.fillStyle = '#dcc89e';
+    ctx.fillRect(sx0, sy0, sw, sh);
+    ctx.strokeStyle = 'rgba(160,125,70,0.35)';
+    ctx.lineWidth = Math.max(1, 0.12 * s);
+    ctx.strokeRect(sx0, sy0, sw, sh);
+    if (!this.compact) {
+      const fx0 = this.wx(-fence), fy0 = this.wy(-fence);
+      const fw = (width + fence * 2) * s, fh = (height + fence * 2) * s;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = Math.max(1, 0.05 * s);
+      ctx.strokeRect(fx0, fy0, fw, fh);
+      // 杭（1m ごと）
+      ctx.fillStyle = '#ffffff';
+      const pr = Math.max(1.5, 0.06 * s);
+      for (let x = -fence; x <= width + fence + 1e-6; x += 1) {
+        ctx.fillRect(this.wx(x) - pr, fy0 - pr, pr * 2, pr * 2);
+        ctx.fillRect(this.wx(x) - pr, fy0 + fh - pr, pr * 2, pr * 2);
+      }
+      for (let y = -fence + 1; y < height + fence; y += 1) {
+        ctx.fillRect(fx0 - pr, this.wy(y) - pr, pr * 2, pr * 2);
+        ctx.fillRect(fx0 + fw - pr, this.wy(y) - pr, pr * 2, pr * 2);
+      }
+    }
+
     // 外野（アウトサイドラインまで）：芝。周りに柔らかい影を落として浮かせる
     const ox = this.wx(-outfield), oy = this.wy(-outfield);
     const ow = (width + outfield * 2) * s, oh = (height + outfield * 2) * s;
@@ -128,12 +156,12 @@ GB.Renderer = class {
     ctx.shadowColor = 'rgba(30, 60, 40, 0.25)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#7cc46a';
+    ctx.fillStyle = '#74c063';
     ctx.fillRect(ox, oy, ow, oh);
     ctx.restore();
 
     // 内野：外野より少し濃い芝
-    ctx.fillStyle = '#5fb553';
+    ctx.fillStyle = '#58b14c';
     ctx.fillRect(this.wx(0), this.wy(0), width * s, height * s);
 
     // 芝刈りの縞模様（1m ごと）と、中央が明るいグラデーション
@@ -141,9 +169,15 @@ GB.Renderer = class {
     ctx.beginPath();
     ctx.rect(ox, oy, ow, oh);
     ctx.clip();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-    for (let x = -Math.ceil(outfield); x < width + outfield; x += 2) {
-      ctx.fillRect(this.wx(x), oy, s, oh);
+    // 芝刈りの帯：縦の帯（明るい・暗いを交互に）に、うすい横の帯を重ねる（後ろからの視点と同じ）
+    const band = 1.25;
+    for (let i = 0, x = -outfield; x < width + outfield; i++, x += band) {
+      ctx.fillStyle = i % 2 ? 'rgba(0,60,10,0.07)' : 'rgba(255,255,255,0.09)';
+      ctx.fillRect(this.wx(x), oy, band * s, oh);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let j = 0, y = -outfield; y < height + outfield; j++, y += band * 2) {
+      if (j % 2) ctx.fillRect(ox, this.wy(y), ow, band * 2 * s);
     }
     const cx = this.wx(width / 2), cy = this.wy(height / 2);
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(ow, oh) * 0.7);
@@ -154,8 +188,8 @@ GB.Renderer = class {
     ctx.restore();
 
     // アウトサイドライン
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = Math.max(1, lw * 0.5);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = Math.max(1, lw * 0.7);
     ctx.strokeRect(ox, oy, ow, oh);
 
     // スタートエリア
@@ -216,10 +250,11 @@ GB.Renderer = class {
     const pr = Math.max(1.5, GB.Config.gate.postRadius * s);
 
     // 目標ゲートは足元をハイライト
+    const glow = 0.5 + 0.5 * Math.sin(performance.now() / 260); // 目標がゆっくり光る（後ろからの視点と同じ）
     if (active) {
-      ctx.strokeStyle = 'rgba(255, 225, 77, 0.6)';
+      ctx.strokeStyle = `rgba(255, 214, 51, ${0.45 + 0.35 * glow})`;
       ctx.lineCap = 'round';
-      ctx.lineWidth = Math.max(6, 0.12 * s);
+      ctx.lineWidth = Math.max(8, 0.16 * s);
       ctx.beginPath();
       ctx.moveTo(this.wx(p1.x), this.wy(p1.y));
       ctx.lineTo(this.wx(p2.x), this.wy(p2.y));
@@ -253,7 +288,14 @@ GB.Renderer = class {
     ctx.moveTo(bx1 + bw * 0.6, by1 + bw * 0.8);
     ctx.lineTo(bx2 + bw * 0.6, by2 + bw * 0.8);
     ctx.stroke();
-    ctx.strokeStyle = active ? '#fff6c2' : '#f7f9f7';
+    ctx.strokeStyle = 'rgba(19,35,91,0.75)'; // 紺のふち
+    ctx.lineWidth = bw + 2;
+    ctx.beginPath();
+    ctx.moveTo(bx1, by1);
+    ctx.lineTo(bx2, by2);
+    ctx.stroke();
+    ctx.strokeStyle = active ? '#fff6c2' : '#ffffff';
+    ctx.lineWidth = bw;
     ctx.beginPath();
     ctx.moveTo(bx1, by1);
     ctx.lineTo(bx2, by2);
@@ -267,8 +309,8 @@ GB.Renderer = class {
       ctx.arc(px, py, pr, 0, Math.PI * 2);
       ctx.fillStyle = this.sphereGradient(px, py, pr, '#ffffff', '#f2f4f3', '#b9c2bc');
       ctx.fill();
-      ctx.strokeStyle = 'rgba(40, 60, 50, 0.55)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(19,35,91,0.8)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
@@ -278,12 +320,16 @@ GB.Renderer = class {
     const lx = this.wx(g.x + g.lat.x * 1.0);
     const ly = this.wy(g.y + g.lat.y * 1.0);
     const fs = this.compact ? 10 : Math.round(Math.max(11, Math.min(0.45 * s, 22)));
+    // 紺のふちの丸い札（目標は黄色）。後ろからの視点の札とそろえる
     ctx.beginPath();
     ctx.arc(lx, ly, fs * 0.85, 0, Math.PI * 2);
-    ctx.fillStyle = active ? '#ffe14d' : 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = active ? '#ffd23f' : '#ffffff';
     ctx.fill();
-    ctx.fillStyle = active ? '#4a3b00' : '#2f5a35';
-    ctx.font = `800 ${fs}px ${GB.Renderer.FONT}`;
+    ctx.strokeStyle = '#13235b';
+    ctx.lineWidth = Math.max(1.5, fs * 0.13);
+    ctx.stroke();
+    ctx.fillStyle = '#13235b';
+    ctx.font = `900 ${fs}px ${GB.Renderer.FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(g.index + 1), lx, ly + 1);
@@ -294,20 +340,29 @@ GB.Renderer = class {
     const r = Math.max(2.5, GB.Config.pole.radius * this.scale);
     const x = this.wx(p.x), y = this.wy(p.y);
     if (active) {
+      const glow = 0.5 + 0.5 * Math.sin(performance.now() / 260);
       ctx.beginPath();
       ctx.arc(x, y, Math.max(r * 2.5, 10), 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,235,59,0.9)';
+      ctx.fillStyle = `rgba(255, 214, 51, ${0.25 + 0.25 * glow})`;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,214,51,0.95)';
       ctx.lineWidth = 3;
       ctx.stroke();
     }
+    // 真上から見た赤白の柱：紺のふち・白い輪・赤いふた
     this.drawShadow(x, y, r);
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = this.sphereGradient(x, y, r, '#ffffff', '#f4f4f4', '#c9cfcb');
+    ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(19,35,91,0.85)';
     ctx.fill();
-    ctx.strokeStyle = '#e5484d';
-    ctx.lineWidth = Math.max(2, r * 0.4);
-    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.7, 0, Math.PI * 2);
+    ctx.fillStyle = this.sphereGradient(x, y, r * 0.7, '#ff8a8d', '#e5484d', '#a92328');
+    ctx.fill();
   }
 
   /** 右下に落ちる柔らかい影 */
