@@ -443,9 +443,10 @@
     }
     document.getElementById('rsTime').textContent = refreshTime();
     resultEl.hidden = false;
+    sound.bgmLevel(0.4); // 結果画面では BGM を小さく
     document.getElementById('rsAgain').focus({ preventScroll: true });
   };
-  const closeResult = () => { resultEl.hidden = true; };
+  const closeResult = () => { resultEl.hidden = true; sound.bgmLevel(1); };
   document.getElementById('rsCourt').addEventListener('click', closeResult); // 最後の盤面を見る（下の札の「結果」で戻れる）
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeResult(); });
 
@@ -535,7 +536,9 @@
 
   // 効果音と振動（sound.js）。スマホは最初のタップまで音を出せないので、タップのたびに準備する
   const sound = new GB.Sound();
-  document.addEventListener('pointerdown', () => sound.unlock(), true);
+  document.addEventListener('pointerdown', () => { sound.unlock(); sound.updateBgm(); }, true);
+  sound.onChange = () => sound.updateBgm(); // 🔊・BGM の切り替えですぐ止める／流す
+  document.addEventListener('visibilitychange', () => sound.updateBgm()); // アプリを裏に回したら止める
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.tap(); }, true);
   // 🔊 ボタン（全部の音と振動をまとめて消す）と、「？」の中の BGM・効果音・振動の切り替え
   const soundBtn = document.getElementById('soundBtn');
