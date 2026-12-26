@@ -532,6 +532,21 @@
   game.on('gate', ({ gateNumber }) => effects.gate(game.gates[gateNumber - 1]));
   game.on('goal', () => effects.goal(game.pole));
   game.on('clack', ({ x, y, speed }) => { if (speed > 0.25) effects.clack(x, y, speed); });
+
+  // 効果音と振動（sound.js）。スマホは最初のタップまで音を出せないので、タップのたびに準備する
+  const sound = new GB.Sound();
+  document.addEventListener('pointerdown', () => sound.unlock(), true);
+  document.addEventListener('click', e => { if (e.target.closest('button')) sound.tap(); }, true);
+  game.on('shot', ({ power }) => sound.hit(power));
+  game.on('spark', ({ power }) => sound.hit(power));
+  game.on('clack', ({ speed }) => sound.clack(speed));
+  game.on('touch', () => sound.touch());
+  game.on('gate', () => sound.gate());
+  game.on('goal', () => sound.goal());
+  game.on('win', () => sound.win());
+  game.on('out', ({ willSpark }) => { if (!willSpark) sound.bad(); });
+  game.on('foul', () => sound.bad());
+  game.on('retry', () => sound.bad());
   game.on('touch', ({ target }) => announce(`${game.ballName(target)}にタッチ！`, 'touch'));
   game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
   game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
