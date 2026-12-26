@@ -1,12 +1,5 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* 得点板の液晶風の数字（DSEG7 Classic Bold。SIL Open Font License：fonts/DSEG-LICENSE.txt） */
-@font-face {
-  font-family: "DSEG7 Classic";
-  src: url("../fonts/DSEG7Classic-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-display: swap;
-}
 
 /* 色・形の共通設定（ライトテーマ） */
 :root {
@@ -183,8 +176,6 @@ body {
 
 /* 打順の一覧：黒い帯の小さい得点計（球の番号＋液晶風の得点）。押すとスコアボード */
 #order {
-  --lcd-bg: #b7c4a4;
-  --lcd-ink: #1d2418;
   display: flex;
   align-self: flex-start;
   flex-wrap: wrap;
@@ -207,15 +198,22 @@ body {
   white-space: nowrap;
   transition: opacity 0.2s, border-color 0.2s;
 }
-.chip .sb-lcd {
-  min-width: 1.6ch;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 17px;
+.chip .sb-num {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff;
+  color: #13235b;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.chip .sb-lcd::before { right: 5px; }
-.chip.white .sb-lcd { color: #c4161d; }
-.chip.finished .sb-lcd { background: #cfe0a8; }
+.chip.white .sb-num { color: #c4161d; } /* 白球の得点は赤字 */
+.chip.finished .sb-num { background: #ffd23f; }
 
 /* 球の丸（光と影で少し立体的に） */
 .chip .num {
@@ -754,7 +752,7 @@ body {
   100% { transform: none; }
 }
 /* 打順：点が増えた球の数字が跳ね、番になった球はポンと出る */
-.chip .sb-lcd.hop { animation: hud-hop 0.5s cubic-bezier(0.34, 1.6, 0.64, 1); }
+.chip .sb-num.hop { animation: hud-hop 0.5s cubic-bezier(0.34, 1.6, 0.64, 1); }
 .chip.current.arrive { animation: chip-arrive 0.5s cubic-bezier(0.34, 1.6, 0.64, 1), glow 1.6s ease-in-out 0.5s infinite; } /* 長さは main.js の HOP_MS と同じ */
 @keyframes chip-arrive {
   0%   { transform: scale(0.7); }
@@ -784,7 +782,7 @@ body {
   100% { transform: translate(var(--dx), 105vh) rotate(var(--r)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ann-star, #score.hop, .chip .sb-lcd.hop, .chip.current.arrive { animation-duration: 0.01ms; }
+  .ann-star, #score.hop, .chip .sb-num.hop, .chip.current.arrive { animation-duration: 0.01ms; }
 }
 
 /* 「？」の吹き出しの中の切り替え */
@@ -1276,7 +1274,7 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   to   { opacity: 1; }
 }
 
-/* ===== スコアボード（黒い得点計・液晶風の数字） ===== */
+/* ===== スコアボード（Canva の見本どおり：白いカード・紺のフチ・丸い数字） ===== */
 #scoreboard {
   position: fixed;
   inset: 0;
@@ -1285,150 +1283,155 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   align-items: center;
   justify-content: center;
   padding: 12px;
-  background: rgba(20, 30, 25, 0.45);
+  background: rgba(19, 35, 91, 0.4);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
 }
 #scoreboard[hidden] { display: none; }
 .sb-body {
-  --lcd-bg: #b7c4a4;
-  --lcd-ink: #1d2418;
+  position: relative;
   width: min(440px, 100%);
-  padding: 16px 16px 12px;
-  border-radius: 18px;
-  background: linear-gradient(160deg, #2b2d2f, #141516 60%, #0c0d0e);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  color: #e9ecef;
-  animation: sb-pop 0.22s ease-out;
+  margin-top: 18px; /* 上にはみ出す「スコア」の札の分 */
+  padding: 30px 14px 14px;
+  border: 4px solid #13235b;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 8px 0 rgba(19, 35, 91, 0.35), 0 18px 36px rgba(0, 20, 60, 0.35);
+  color: #13235b;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", system-ui, sans-serif;
+  font-weight: 800;
+  animation: sb-pop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 @keyframes sb-pop {
-  from { transform: scale(0.92); opacity: 0; }
+  from { transform: scale(0.85); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+.sb-head {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -55%);
+  padding: 4px 26px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: #13235b;
+  color: #ffd23f;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(19, 35, 91, 0.3);
+}
+
 .sb-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 10px;
+  border-radius: 18px;
 }
+.sb-row.red { background: #e8484d; }
+.sb-row.white { background: #e9eef8; box-shadow: inset 0 0 0 3px #13235b; }
 .sb-cells {
   display: flex;
   flex: 1;
+  justify-content: space-around;
   gap: 6px;
 }
+/* 球ごとの得点：白い丸に名前と数字 */
 .sb-cell {
   display: flex;
-  flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-}
-.sb-cell small, .sb-total small, .sb-info small {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #9aa3ab;
-}
-.sb-row.red .sb-cell small { color: #ff7a7e; }
-.sb-row.white .sb-cell small { color: #f2f4f5; }
-.sb-row.red .sb-cell small::before,
-.sb-row.white .sb-cell small::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 3px;
+  justify-content: center;
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
-  vertical-align: 0;
+  background: #fff;
+  line-height: 1;
+  transition: box-shadow 0.2s ease;
 }
-.sb-row.red .sb-cell small::before { background: var(--red); }
-.sb-row.white .sb-cell small::before { background: #fff; }
-
-/* 液晶のマス：うすい「8」を背に、濃い数字を重ねる */
-.sb-lcd {
-  position: relative;
-  display: inline-block;
-  min-width: 2.6ch;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: var(--lcd-bg);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
-  color: var(--lcd-ink);
-  font-family: "DSEG7 Classic", "Consolas", "Courier New", monospace;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: right;
+.sb-row.white .sb-cell { box-shadow: inset 0 0 0 3px #13235b; }
+.sb-cell small {
+  font-size: 11px;
+  font-weight: 900;
+}
+.sb-row.red .sb-cell small { color: #e8484d; }
+.sb-row.white .sb-cell small { color: #13235b; }
+.sb-num {
   font-variant-numeric: tabular-nums;
+  font-weight: 900;
 }
-.sb-lcd::before {
-  content: attr(data-ghost);
-  position: absolute;
-  right: 7px;
-  opacity: 0.1;
-}
-.sb-row.white .sb-cell .sb-lcd { color: #c4161d; } /* 白球の番号・得点は赤字 */
-.sb-cell.finished .sb-lcd { background: #cfe0a8; }
-.sb-cell.current .sb-lcd { outline: 2px solid #ffd23f; outline-offset: 1px; }
+.sb-cell .sb-num { margin-top: 2px; font-size: 26px; }
+.sb-row.red .sb-cell .sb-num { color: #13235b; }
+.sb-row.white .sb-cell .sb-num { color: #c4161d; } /* 白球の得点は赤字 */
+.sb-cell.finished { background: #ffd23f; }
+/* 今の番の球は黄色い太い輪で囲む */
+.sb-cell.current,
+.sb-row.white .sb-cell.current { box-shadow: 0 0 0 5px #ffd23f, 0 0 12px 5px rgba(255, 210, 63, 0.7); }
 
-.sb-arrow {
-  font-size: 18px;
-  color: #3a3d40;
-  transition: color 0.2s ease, text-shadow 0.2s ease;
-}
-.sb-arrow.on {
-  color: #ffd23f;
-  text-shadow: 0 0 8px rgba(255, 210, 63, 0.8);
-}
-.sb-arrow.win { animation: sb-blink 0.8s steps(2) infinite; }
-@keyframes sb-blink { 50% { opacity: 0.2; } }
-
+/* 合計の札 */
 .sb-total {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  min-width: 74px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  line-height: 1;
 }
-.sb-total .sb-lcd { font-size: 32px; }
-.sb-row.white .sb-total .sb-lcd { color: #c4161d; }
+.sb-total small { font-size: 12px; font-weight: 900; }
+.sb-total .sb-num { margin-top: 2px; font-size: 36px; }
+.sb-row.red .sb-total { background: #fff; }
+.sb-row.red .sb-total small { color: #e8484d; }
+.sb-row.red .sb-total .sb-num { color: #13235b; }
+.sb-row.white .sb-total { background: #13235b; }
+.sb-row.white .sb-total small { color: #fff; }
+.sb-row.white .sb-total .sb-num { color: #ff8a8e; }
+/* 勝ったチームの合計は黄色く光らせる */
+.sb-row.win .sb-total { animation: sb-win 0.9s ease-in-out infinite alternate; }
+@keyframes sb-win {
+  from { box-shadow: 0 0 0 3px #ffd23f; }
+  to { box-shadow: 0 0 0 5px #ffd23f, 0 0 16px 6px rgba(255, 210, 63, 0.8); }
+}
 
+/* まん中の帯：いまの番と時間 */
 .sb-band {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: space-around;
   gap: 8px;
   margin: 10px 0;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #050606;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #13235b;
 }
 .sb-info {
   display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.sb-info .sb-lcd { font-size: 20px; }
-.sb-title {
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-  color: #f4f6f7;
+  align-items: baseline;
+  gap: 8px;
   white-space: nowrap;
 }
+.sb-info small { font-size: 12px; font-weight: 900; color: #ffd23f; }
+.sb-info .sb-num { font-size: 18px; color: #fff; }
+
 .sb-close {
   display: block;
-  margin: 12px auto 0;
-  padding: 7px 22px;
-  border: 1px solid #45494d;
+  margin: 14px auto 0;
+  padding: 8px 34px;
+  border: 3px solid #fff;
   border-radius: 999px;
-  background: #26292b;
-  color: #e9ecef;
+  background: linear-gradient(#ffd23f, #ffb300);
+  box-shadow: 0 4px 0 #c47f00, 0 6px 12px rgba(0, 0, 0, 0.2);
+  color: #5a2d00;
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
   cursor: pointer;
 }
-.sb-close:hover { background: #33373a; }
+.sb-close:active { transform: translateY(3px); box-shadow: 0 1px 0 #c47f00; }
 
 /* スマホなど幅が狭いとき：案内文を1段目に横幅いっぱいで出し、残りは2段目に並べる */
 @media (max-width: 600px) {
@@ -1483,19 +1486,19 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
     padding: 1px 2px 1px 1px;
     gap: 3px;
   }
-  .chip .sb-lcd { font-size: 14px; padding: 1px 4px; }
-  .chip .sb-lcd::before { right: 4px; }
+  .chip .sb-num { font-size: 13px; padding: 1px 4px; }
   .chip .num {
     width: 20px;
     height: 20px;
     font-size: 11px;
   }
 
-  .sb-body { padding: 12px 10px 10px; }
+  .sb-body { padding: 26px 10px 12px; }
+  .sb-row { padding: 8px; gap: 6px; }
   .sb-cells { gap: 4px; }
-  .sb-lcd { font-size: 20px; padding: 2px 5px; }
-  .sb-lcd::before { right: 5px; }
-  .sb-total .sb-lcd { font-size: 24px; }
-  .sb-info .sb-lcd { font-size: 16px; }
-  .sb-title { font-size: 12px; letter-spacing: 0.08em; }
+  .sb-cell { width: 52px; height: 52px; }
+  .sb-cell .sb-num { font-size: 22px; }
+  .sb-total { min-width: 62px; }
+  .sb-total .sb-num { font-size: 30px; }
+  .sb-info .sb-num { font-size: 16px; }
 }
