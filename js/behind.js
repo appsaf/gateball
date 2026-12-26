@@ -1210,7 +1210,7 @@ GB.BehindView = class {
     const h = lineWidth / 2;
     this.groundRectLine(-h, -h, width + h, height + h, lineWidth, '#fff');
 
-    this.drawFence(o + 2.0);
+    this.drawHedge(o + 2.0);
     this.drawPalms();
 
     // 遠くほど白くかすむ
@@ -1317,8 +1317,11 @@ GB.BehindView = class {
     ctx.globalAlpha = 1;
   }
 
-  /** コートを囲む低い白い柵（コートの線から m だけ外）：1m ごとの杭と2本の横木。遠いほどうすく */
-  drawFence(m) {
+  /**
+   * コートを囲む低い花の植え込み（コートの線から m だけ外）：1m ごとに、緑の植え込みの面と丸い茂み、
+   * 赤・ピンク・黄色の花（ハイビスカス風）。遠い順に描き、遠いほどうすく
+   */
+  drawHedge(m) {
     const { width, height } = GB.Config.court;
     const ctx = this.ctx;
     const x1 = -m, y1 = -m, x2 = width + m, y2 = height + m;
@@ -1328,27 +1331,45 @@ GB.BehindView = class {
       for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
     };
     side(x1, y1, x2, y1); side(x2, y1, x2, y2); side(x2, y2, x1, y2); side(x1, y2, x1, y1);
-    const hTop = 0.45, hMid = 0.22;
-    ctx.lineCap = 'round';
+    const hh = 0.18; // 低め（高いと近くから見たとき海が隠れる）
+    const flowers = ['#ff4f6d', '#ff8fb1', '#ffd23f', '#ff6a3d'];
+    const segs = [];
     for (let i = 0; i < pts.length; i++) {
       const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
-      const a0 = this.project(ax, ay, 0), aT = this.project(ax, ay, hTop);
-      const bT = this.project(bx, by, hTop), aM = this.project(ax, ay, hMid), bM = this.project(bx, by, hMid);
-      if (!a0 || !aT) continue;
-      const alpha = Math.max(0.25, Math.min(1, 1.2 - a0.d / 30));
-      ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
-      if (bT && bM) { // 横木
-        ctx.lineWidth = this.thick(0.05, a0.d, 1);
-        ctx.beginPath();
-        ctx.moveTo(aT.x, aT.y); ctx.lineTo(bT.x, bT.y);
-        ctx.moveTo(aM.x, aM.y); ctx.lineTo(bM.x, bM.y);
-        ctx.stroke();
-      }
-      ctx.lineWidth = this.thick(0.07, a0.d, 1.2); // 杭
-      ctx.beginPath();
-      ctx.moveTo(a0.x, a0.y); ctx.lineTo(aT.x, aT.y);
-      ctx.stroke();
+      const a0 = this.project(ax, ay, 0), b0 = this.project(bx, by, 0);
+      const aT = this.project(ax, ay, hh), bT = this.project(bx, by, hh);
+      if (!a0 || !b0 || !aT || !bT) continue;
+      segs.push({ i, ax, ay, bx, by, a0, b0, aT, bT, d: (a0.d + b0.d) / 2 });
     }
+    segs.sort((p, q) => q.d - p.d);
+    for (const s of segs) {
+      ctx.globalAlpha = Math.max(0.4, Math.min(1, 1.3 - s.d / 35));
+      // 植え込みの面（下は濃く）
+      ctx.fillStyle = '#2f7d34';
+      ctx.beginPath();
+      ctx.moveTo(s.a0.x, s.a0.y); ctx.lineTo(s.b0.x, s.b0.y); ctx.lineTo(s.bT.x, s.bT.y); ctx.lineTo(s.aT.x, s.aT.y);
+      ctx.closePath();
+      ctx.fill();
+      // 上の丸い茂みと花（1m に2つずつ）
+      for (const t of [0.25, 0.75]) {
+        const c = this.project(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, hh);
+        if (!c) continue;
+        const r = Math.max(1.5, (this.focal * 0.15) / c.d);
+        ctx.fillStyle = '#3f9e45';
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.arc(c.x - r * 0.3, c.y - r * 0.35, r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = flowers[(s.i * 2 + (t > 0.5 ? 1 : 0)) % flowers.length];
+        ctx.beginPath();
+        ctx.arc(c.x + r * 0.25, c.y - r * 0.2, Math.max(1, r * 0.32), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** 縦の棒や線の太さ：実際の太さを映した大きさ。ただし細くなりすぎない */
