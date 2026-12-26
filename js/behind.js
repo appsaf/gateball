@@ -1023,7 +1023,49 @@ GB.BehindView = class {
       ctx.fill();
     };
     tree(5, 10, 16, '#b6d8b0');
-    tree(9, 6, 9, '#8fc08a');
+    tree(9, 6, 9, '#a3cc9d');
+
+    // 雲：方角に固定して、向きを変えると流れる（ごくゆっくり動く）
+    const halfW = Math.atan((W / 2) / this.focal) + 0.4;
+    const along = b => { // 方角 b が画面のどこに映るか（見えなければ null）
+      let da = Math.atan2(Math.sin(b - this.cam.ang), Math.cos(b - this.cam.ang));
+      if (Math.abs(da) > halfW) return null;
+      return W / 2 + this.focal * Math.tan(da);
+    };
+    const rand = k => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    if (hy > 30) {
+      const drift = performance.now() / 600000;
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      for (let i = 0; i < 9; i++) {
+        const x = along((i / 9) * Math.PI * 2 + rand(i) * 0.5 + drift);
+        if (x === null) continue;
+        const y = hy * (0.22 + rand(i + 20) * 0.4);
+        const sz = (14 + rand(i + 40) * 16) * Math.min(1.4, this.focal / 400);
+        ctx.beginPath();
+        ctx.ellipse(x, y, sz * 1.6, sz * 0.55, 0, 0, Math.PI * 2);
+        ctx.arc(x - sz * 0.6, y - sz * 0.25, sz * 0.6, 0, Math.PI * 2);
+        ctx.arc(x + sz * 0.3, y - sz * 0.45, sz * 0.75, 0, Math.PI * 2);
+        ctx.arc(x + sz * 1.0, y - sz * 0.1, sz * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 手前の木の並び：丸い木を方角ごとに並べる（明るい側を左上に）
+    const step = 0.06;
+    const k0 = Math.floor((this.cam.ang - halfW) / step), k1 = Math.ceil((this.cam.ang + halfW) / step);
+    for (let k = k0; k <= k1; k++) {
+      const x = along(k * step + rand(k) * step * 0.6);
+      if (x === null) continue;
+      const r = 8 + rand(k + 7) * 8;
+      ctx.fillStyle = '#6fae6a';
+      ctx.beginPath();
+      ctx.arc(x, hy - r * 0.8, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.beginPath();
+      ctx.arc(x - r * 0.3, hy - r * 1.05, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 場外の地面
     ctx.fillStyle = '#cfdcc8';
@@ -1062,6 +1104,8 @@ GB.BehindView = class {
     const h = lineWidth / 2;
     this.groundRectLine(-h, -h, width + h, height + h, lineWidth, '#fff');
 
+    this.drawFence(o + 2.0);
+
     // 遠くほど白くかすむ
     const ctx = this.ctx;
     const hy = this.horizonY;
@@ -1071,6 +1115,40 @@ GB.BehindView = class {
     haze.addColorStop(1, 'rgba(232,244,238,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, hy, this.W, hh);
+  }
+
+  /** コートを囲む低い白い柵（コートの線から m だけ外）：1m ごとの杭と2本の横木。遠いほどうすく */
+  drawFence(m) {
+    const { width, height } = GB.Config.court;
+    const ctx = this.ctx;
+    const x1 = -m, y1 = -m, x2 = width + m, y2 = height + m;
+    const pts = [];
+    const side = (ax, ay, bx, by) => {
+      const n = Math.round(Math.hypot(bx - ax, by - ay));
+      for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
+    };
+    side(x1, y1, x2, y1); side(x2, y1, x2, y2); side(x2, y2, x1, y2); side(x1, y2, x1, y1);
+    const hTop = 0.45, hMid = 0.22;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      const a0 = this.project(ax, ay, 0), aT = this.project(ax, ay, hTop);
+      const bT = this.project(bx, by, hTop), aM = this.project(ax, ay, hMid), bM = this.project(bx, by, hMid);
+      if (!a0 || !aT) continue;
+      const alpha = Math.max(0.25, Math.min(1, 1.2 - a0.d / 30));
+      ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+      if (bT && bM) { // 横木
+        ctx.lineWidth = this.thick(0.05, a0.d, 1);
+        ctx.beginPath();
+        ctx.moveTo(aT.x, aT.y); ctx.lineTo(bT.x, bT.y);
+        ctx.moveTo(aM.x, aM.y); ctx.lineTo(bM.x, bM.y);
+        ctx.stroke();
+      }
+      ctx.lineWidth = this.thick(0.07, a0.d, 1.2); // 杭
+      ctx.beginPath();
+      ctx.moveTo(a0.x, a0.y); ctx.lineTo(aT.x, aT.y);
+      ctx.stroke();
+    }
   }
 
   /** 縦の棒や線の太さ：実際の太さを映した大きさ。ただし細くなりすぎない */
