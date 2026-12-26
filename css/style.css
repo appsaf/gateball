@@ -457,7 +457,8 @@ body {
 .aim-option:hover { transform: translateY(-2px); box-shadow: 0 5px 0 rgba(19, 35, 91, 0.3); }
 .aim-option:active { transform: scale(0.96); }
 /* 選べないカード：薄くしすぎると理由（第1ゲートを通ってから）が読めないので、やや薄く・灰色にするだけ */
-.aim-option:disabled { opacity: 0.72; filter: grayscale(0.8); cursor: default; transform: none; }
+.aim-option:disabled { opacity: 0.55; filter: grayscale(0.8); border-style: dashed; box-shadow: none; cursor: default; transform: none; }
+.aim-option:disabled .aim-lock { width: 14px; height: 14px; vertical-align: -2px; }
 .aim-option:disabled .aim-sub { color: #4a554e; }
 .aim-option:first-child { /* いつもの選択（次のゲート）を少し目立たせる：淡い黄色に黄色い輪 */
   background: #fff6cc;
@@ -469,12 +470,14 @@ body {
 #aimTag .tag-icon { display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }
 #aimTag .tag-icon svg { display: block; width: 100%; height: 100%; }
 .aim-title { font-size: 15px; font-weight: 900; }
-.aim-sub { font-size: 12px; font-weight: 700; color: var(--text-sub); text-align: center; line-height: 1.3; }
+/* 小さい字は「・」のところで改行する（main.js が改行に置き換える）。言葉の途中で折り返さないように */
+.aim-sub { font-size: 12px; font-weight: 700; color: var(--text-sub); text-align: center; line-height: 1.3; white-space: pre-line; word-break: keep-all; }
 
 /* ボール・コーナーの画面の見出し */
 .aim-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .aim-head .aim-heading { margin: 0; }
 .aim-back {
+  min-height: 40px;
   padding: 5px 12px;
   border: 2px solid var(--navy);
   border-radius: 999px;
@@ -492,11 +495,12 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 48px;
   padding: 6px 14px 6px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 2.5px solid var(--navy); /* 上のカード（.aim-option）とそろえる */
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 4px 10px rgba(30, 80, 50, 0.12);
+  box-shadow: var(--pop-shadow);
   font: inherit;
   cursor: pointer;
 }

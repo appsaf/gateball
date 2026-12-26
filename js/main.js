@@ -103,7 +103,7 @@
     btn.disabled = disabled;
     const iconEl = el('span', 'aim-icon');
     iconEl.innerHTML = ICONS[icon];
-    const subEl = el('span', 'aim-sub', sub);
+    const subEl = el('span', 'aim-sub', sub.replace('・', '\n')); // 「第2ゲート・4.2m」→ 2行（CSS の pre-line）
     if (disabled) subEl.insertAdjacentHTML('afterbegin', ICONS.lock);
     btn.append(iconEl, el('span', 'aim-title', title), subEl);
     btn.addEventListener('click', onClick);
@@ -169,7 +169,7 @@
             () => choose({ kind: 'send' })),
           optionCard('out', 'ラインの外へ', (o => `第${o.n}ライン・${meters(Math.max(o.dist, 0))}`)(GB.BehindView.nearestOut(b)),
             () => choose({ kind: 'out' })),
-          optionCard('ball', 'ボール', balls.length ? '当ててスパーク' : '球がない', () => renderPicker('ball'), balls.length === 0),
+          optionCard('ball', 'ボール', balls.length ? '球に当てる' : '球がない', () => renderPicker('ball'), balls.length === 0),
           optionCard('corner', 'コーナー', '角へ寄せる', () => renderPicker('corner')),
         );
         card.append(row);
@@ -188,7 +188,7 @@
           gateSub(gate, gateLabel), () => choose(null)),
         // スタートからの1打は第1ゲートを通らないとやり直しなので、ボール・コーナーは選べない（理由は短く、1行に収める）
         optionCard('ball', 'ボール',
-          game.entering ? '第1ゲート後' : balls.length ? '当ててスパーク' : '球がない',
+          game.entering ? '第1ゲート後' : balls.length ? '球に当てる' : '球がない',
           () => renderPicker('ball'), game.entering || balls.length === 0),
         optionCard('corner', 'コーナー', game.entering ? '第1ゲート後' : '角へ寄せる',
           () => renderPicker('corner'), game.entering),
