@@ -6,6 +6,7 @@ GB.Game = class {
     this.listeners = {};
     this.teamSize = GB.Config.team.size; // 1チームの球の数
     this.timeLimit = 0; // 試合時間の上限（秒）。0 = なし。reset では変えない
+    this.practice = false; // 練習：赤1だけが打ち続ける。番は回らず、勝ち負けもない。reset では変えない
     this.buildCourt();
     this.reset();
   }
@@ -166,6 +167,7 @@ GB.Game = class {
    * 先攻（赤）の番で時間切れなら、次の番まで打ってから終える（必ず後攻まで）
    */
   endTurn() {
+    if (this.practice) { this.startTurn(this.balls[0]); return; } // 練習はずっと赤1の番
     if (this.timeLimit && this.startedAt !== null && !this.winner) {
       if (this.finalTurn || (this.timeLeft() <= 0 && this.currentBall.team === 'white')) { this.finishByTime(); return; }
       if (this.timeLeft() <= 0) { this.finalTurn = true; this.emit('timeup', {}); }
@@ -177,6 +179,21 @@ GB.Game = class {
       if (!next.finished) { this.startTurn(next); return; }
     }
     // ここには来ない（どちらかのチームの球が全部上がった時点で試合終了になるため）
+  }
+
+  /**
+   * 練習の場面を作る：1チーム1個（赤1・白2）。spec.red / spec.white = { x, y, nextGate }（白を省くとコートに出さない）。
+   * red を省くと赤1はスタートから打ち入れ
+   */
+  setupPractice(spec = {}) {
+    this.practice = true;
+    this.timeLimit = 0;
+    this.reset(1);
+    const [red, white] = this.balls;
+    const put = (b, p) => { Object.assign(b, { x: p.x, y: p.y, prevX: p.x, prevY: p.y, nextGate: p.nextGate || 0, inPlay: true, out: false, finished: false }); b.stop(); };
+    if (spec.red) put(red, spec.red);
+    if (spec.white) put(white, spec.white);
+    if (spec.red || spec.white) this.startTurn(red); // 置き直したときだけ番を始め直す（スタートからの打ち入れは reset のまま）
   }
 
   /** 時間切れ：点数の多いチームの勝ち。同点なら引き分け（winner = 'draw'） */
@@ -341,7 +358,8 @@ GB.Game = class {
     return {
       v: 1,
       teamSize: this.teamSize,
-      balls: this.balls.map(b => Object.fromEntries(keys.map(k => [k, b[k]]))),
+      // スタートからの打ち入れの番は、球をスタートに置いた（inPlay = true）あとなので、まだ入っていない形で残す
+      balls: this.balls.map(b => ({ ...Object.fromEntries(keys.map(k => [k, b[k]])), ...(b === this.currentBall && this.entering ? { inPlay: false } : {}) })),
       scores: { ...this.scores },
       current: this.balls.indexOf(this.currentBall),
       timeLimit: this.timeLimit,
@@ -364,6 +382,7 @@ GB.Game = class {
     this.scores = { ...d.scores };
     this.startedAt = d.elapsedMs === null ? null : performance.now() - d.elapsedMs;
     this.timeLimit = d.timeLimit || 0;
+    this.practice = false;
     this.finalTurn = !!d.finalTurn;
     this.startTurn(this.balls[d.current]);
     return true;
@@ -525,7 +544,7 @@ GB.Game = class {
       ? `${this.ballName(b)}はラインの外へ（タッチ済みなのでスパークできます）。`
       : `${this.ballName(b)}はアウトボール。`).join('');
     // 勝ち負けは全球が止まってから決める（打ち入れの反則で元に戻るときに、一瞬勝ちが出ないように）
-    if (!this.winner) {
+    if (!this.winner && !this.practice) {
       for (const team of ['red', 'white']) {
         if (this.balls.filter(o => o.team === team).every(o => o.finished)) { this.winner = team; break; }
       }
