@@ -154,7 +154,28 @@
       }
       const gate = behind.targetOf(game, b);
       const gateLabel = game.nextTargetLabel(b);
+      // ゲートの札の小さい字：ふつうは「第2ゲート・4.2m」、裏側・斜め・ゲートの中なら理由と寄せ方
+      const gateSub = (tg, label) => tg.note
+        ? `${tg.note}→${tg.around ? '正面へ' : '抜ける'}・${meters(distTo(tg))}`
+        : `${label}・${meters(distTo(tg))}`;
       const row = el('div', 'aim-options');
+      if (spark && spark.team === b.team) {
+        // 味方の球のスパーク：その球の次のゲート（ポール）へ送るのを先頭に。自分のゲートの札は出さない
+        const sendLabel = game.nextTargetLabel(spark);
+        const pole = sendLabel.includes('ポール');
+        row.classList.add('four');
+        row.append(
+          optionCard(pole ? 'pole' : 'gate', '送る', gateSub(behind.targetOf(game, spark, b), sendLabel),
+            () => choose({ kind: 'send' })),
+          optionCard('out', 'ラインの外へ', (o => `第${o.n}ライン・${meters(Math.max(o.dist, 0))}`)(GB.BehindView.nearestOut(b)),
+            () => choose({ kind: 'out' })),
+          optionCard('ball', 'ボール', balls.length ? '当ててスパーク' : '球がない', () => renderPicker('ball'), balls.length === 0),
+          optionCard('corner', 'コーナー', '角へ寄せる', () => renderPicker('corner')),
+        );
+        card.append(row);
+        aimPicker.replaceChildren(card);
+        return;
+      }
       if (spark) {
         // スパークのときだけ：いちばん近いラインの外へ出す
         const o = GB.BehindView.nearestOut(b);
@@ -164,7 +185,7 @@
       }
       row.append(
         optionCard(gateLabel.includes('ポール') ? 'pole' : 'gate', gateLabel.includes('ポール') ? 'ポール' : 'ゲート',
-          `${gateLabel}・${meters(distTo(gate))}`, () => choose(null)),
+          gateSub(gate, gateLabel), () => choose(null)),
         // スタートからの1打は第1ゲートを通らないとやり直しなので、ボール・コーナーは選べない（理由は短く、1行に収める）
         optionCard('ball', 'ボール',
           game.entering ? '第1ゲート後' : balls.length ? '当ててスパーク' : '球がない',
@@ -510,9 +531,12 @@
   game.on('gate', ({ gateNumber }) => effects.gate(game.gates[gateNumber - 1]));
   game.on('goal', () => effects.goal(game.pole));
   game.on('clack', ({ x, y, speed }) => { if (speed > 0.25) effects.clack(x, y, speed); });
-  game.on('touch', ({ target }) => announce(`${target.label}番にタッチ！`, 'touch'));
+  game.on('touch', ({ target }) => announce(`${game.ballName(target)}にタッチ！`, 'touch'));
   game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
   game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
+  game.on('reverse', ({ gateNumber }) => {
+    if (behind.firedAtGate) announce('逆向きは通過にならない', 'info', `第${gateNumber}ゲートは足元の矢印の向きに通そう`, true);
+  });
   // 引いたのに、はじかずに離したとき（behind.js から）
   window.addEventListener('gb-hint', () => announce('上へはじいて打とう！', 'info', '下へ引いてから、上へシュッとはじく', true));
   game.on('out', ({ ball, willSpark }) => willSpark
@@ -582,7 +606,7 @@
   });
   game.on('settled', () => {
     if (game.winner) return;
-    if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.sparkTarget.label}番を飛ばそう`);
+    if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.ballName(game.sparkTarget)}を飛ばそう`);
     else if (game.phase === 'continue') announce('継続打撃！', 'info', 'もう1回打てます');
   });
 
@@ -595,7 +619,7 @@
     } else if (target) {
       const rest = game.sparkQueue.length - 1;
       const more = rest > 0 ? `（このあと残り${rest}球）` : '';
-      text = `${game.ballName(target)}をスパーク打撃：自球から引っ張って離すと、その向きに飛びます${more}`;
+      text = `${game.ballName(target)}をスパーク打撃：球から下へ引いて上へはじくと、その向きに飛びます${more}`;
     } else if (game.phase === 'continue') {
       text = game.continueReason === 'gate'
         ? 'ゲート通過！ 継続打撃：自球をもう1回打てます'

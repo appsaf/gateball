@@ -559,7 +559,11 @@ GB.Game = class {
       const off = (cx - g.x) * g.lat.x + (cy - g.y) * g.lat.y;
       return Math.abs(off) <= GB.Config.gate.width / 2;
     };
-    if (s0 >= 0 && s1 < 0 && s1 > -b.radius && between()) b.reverseEntry = b.nextGate;
+    if (s0 >= 0 && s1 < 0 && s1 > -b.radius && between()) {
+      b.reverseEntry = b.nextGate;
+      // 自分で打った自球が逆から入った：画面で知らせる（main.js が、ゲートを狙っていたときだけ出す）
+      if (b === this.currentBall && this.phase === 'shot') this.emit('reverse', { ball: b, gateNumber: g.index + 1 });
+    }
     if (s0 < 0 && s1 >= 0 && b.reverseEntry !== b.nextGate && between()) b.gateEntry = b.nextGate;
     if (b.gateEntry !== b.nextGate || s1 < b.radius) return;
 

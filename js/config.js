@@ -91,6 +91,7 @@ GB.Config = {
     postRadius: 0.005, // 直径1cmの丸棒
     restitution: 0.5,
     height: 0.19,      // 高さ19cm（見た目だけ）
+    aimMaxAngleDeg: 55, // 「ゲート」を狙うとき、ゲートの正面からこれより斜め（または裏側）なら、中心ではなく手前の正面へ寄せる (度)
   },
   pole: {
     radius: 0.01,      // 直径2cm

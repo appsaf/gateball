@@ -66,7 +66,7 @@ GB.Cpu = class {
 
   /** 本物の試合の状態を、試し用のゲーム（決めなければ this.sb）に写す */
   load(game, s = this.sb) {
-    const keys = ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'nextGate', 'finished', 'inPlay', 'out', 'exitX', 'exitY', 'gateEntry'];
+    const keys = ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'nextGate', 'finished', 'inPlay', 'out', 'exitX', 'exitY', 'gateEntry', 'reverseEntry'];
     game.balls.forEach((b, i) => {
       const t = s.balls[i];
       for (const k of keys) t[k] = b[k];
