@@ -117,35 +117,54 @@ GB.Renderer = class {
     const { width, height, outfield, lineWidth } = GB.Config.court;
     const lw = Math.max(1, lineWidth * s);
 
-    // 背景（場外）：明るいグレーがかった緑
-    ctx.fillStyle = '#dbe5d6';
+    // 背景（場外）：後ろからの視点と同じく、まわりは海
+    ctx.fillStyle = '#2aa7d6';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
-    // 後ろからの視点と同じく、周りに土の縁と低い白い柵
-    const sand = 1.2, fence = outfield + 2.0;
-    const sx0 = this.wx(-outfield - sand), sy0 = this.wy(-outfield - sand);
-    const sw = (width + (outfield + sand) * 2) * s, sh = (height + (outfield + sand) * 2) * s;
-    ctx.fillStyle = '#dcc89e';
-    ctx.fillRect(sx0, sy0, sw, sh);
-    ctx.strokeStyle = 'rgba(160,125,70,0.35)';
-    ctx.lineWidth = Math.max(1, 0.12 * s);
-    ctx.strokeRect(sx0, sy0, sw, sh);
+    // 白い砂浜（外野の線から BEACH m）と浅瀬・波打ち際の泡、低い花の植え込み、ヤシの木
+    const beach = GB.BehindView.BEACH, hedge = outfield + 2.0;
+    const rect = (m, fill, stroke, lwm) => {
+      const x0 = this.wx(-m), y0 = this.wy(-m), w = (width + m * 2) * s, h = (height + m * 2) * s;
+      if (fill) { ctx.fillStyle = fill; ctx.fillRect(x0, y0, w, h); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1, lwm * s); ctx.strokeRect(x0, y0, w, h); }
+    };
+    rect(outfield + beach + 1.2, 'rgba(120,225,220,0.55)');
+    rect(outfield + beach, '#f4e8c8', 'rgba(255,255,255,0.9)', 0.18);
     if (!this.compact) {
-      const fx0 = this.wx(-fence), fy0 = this.wy(-fence);
-      const fw = (width + fence * 2) * s, fh = (height + fence * 2) * s;
-      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.lineWidth = Math.max(1, 0.05 * s);
-      ctx.strokeRect(fx0, fy0, fw, fh);
-      // 杭（1m ごと）
-      ctx.fillStyle = '#ffffff';
-      const pr = Math.max(1.5, 0.06 * s);
-      for (let x = -fence; x <= width + fence + 1e-6; x += 1) {
-        ctx.fillRect(this.wx(x) - pr, fy0 - pr, pr * 2, pr * 2);
-        ctx.fillRect(this.wx(x) - pr, fy0 + fh - pr, pr * 2, pr * 2);
-      }
-      for (let y = -fence + 1; y < height + fence; y += 1) {
-        ctx.fillRect(fx0 - pr, this.wy(y) - pr, pr * 2, pr * 2);
-        ctx.fillRect(fx0 + fw - pr, this.wy(y) - pr, pr * 2, pr * 2);
+      rect(hedge, null, '#3f9e45', 0.3);
+      // 花（1m ごと、赤・ピンク・黄）
+      const flowers = ['#ff4f6d', '#ff8fb1', '#ffd23f', '#ff6a3d'];
+      const fr = Math.max(1.2, 0.08 * s);
+      let n = 0;
+      const dot = (x, y) => {
+        ctx.fillStyle = flowers[n++ % flowers.length];
+        ctx.beginPath();
+        ctx.arc(this.wx(x), this.wy(y), fr, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      for (let x = -hedge + 0.5; x < width + hedge; x += 1) { dot(x, -hedge); dot(x, height + hedge); }
+      for (let y = -hedge + 0.5; y < height + hedge; y += 1) { dot(-hedge, y); dot(width + hedge, y); }
+      // ヤシの木（上から見ると、放射状の葉）
+      for (const p of GB.BehindView.palms()) {
+        const cx = this.wx(p.x + p.lx * p.lean), cy = this.wy(p.y + p.ly * p.lean);
+        const r = Math.max(4, 1.4 * s);
+        ctx.fillStyle = 'rgba(80,70,40,0.18)'; // 影
+        ctx.beginPath();
+        ctx.arc(cx + r * 0.3, cy + r * 0.3, r * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        for (const [color, k] of [['#23803d', 1], ['#43b155', 0.7]]) {
+          ctx.fillStyle = color;
+          for (let j = 0; j < 7; j++) {
+            const a = (j / 7) * Math.PI * 2 + p.seed;
+            ctx.beginPath();
+            ctx.ellipse(cx + Math.cos(a) * r * 0.5 * k, cy + Math.sin(a) * r * 0.5 * k, r * 0.55 * k, r * 0.18 * k, a, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.fillStyle = '#6b4a26';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1.5, r * 0.12), 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
