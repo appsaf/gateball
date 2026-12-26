@@ -5,6 +5,7 @@ GB.Game = class {
   constructor() {
     this.listeners = {};
     this.teamSize = GB.Config.team.size; // 1チームの球の数
+    this.timeLimit = 0; // 試合時間の上限（秒）。0 = なし。reset では変えない
     this.buildCourt();
     this.reset();
   }
@@ -50,6 +51,8 @@ GB.Game = class {
     this.winner = null; // 勝ったチーム（'red' | 'white'）。決まるまで null
     this.startedAt = null; // 1打目を打った時刻（ms）。経過時間はここから数える
     this.endedAt = null;   // 勝敗が決まった時刻（ms）。経過時間はここで止まる
+    this.finalTurn = false; // 時間切れのあと、後攻まで打つための最後の番か
+    this.byTime = false;    // 時間切れで点数の勝負になったか
     this.aim = null; // { x, y } 引っ張り中のポインタ位置（ワールド座標）
     this.turnNote = ''; // 前の番がどう終わったか（表示用）
     this.outNote = '';  // 直前に止まったとき上がった球・アウトボールになった球（表示用）
@@ -151,8 +154,22 @@ GB.Game = class {
     b.reverseEntry = null;
   }
 
-  /** 番を終えて、次の（上がっていない）球の番にする */
+  /** 試合時間の残り（秒）。上限なしなら null。1打目の前は上限のまま */
+  timeLeft() {
+    if (!this.timeLimit) return null;
+    return Math.max(0, this.timeLimit - (this.elapsedSec() ?? 0));
+  }
+
+  /**
+   * 番を終えて、次の（上がっていない）球の番にする。
+   * 時間の上限があるとき：番の終わりで時間切れなら、後攻（白）の番が終わったところで点数の勝負。
+   * 先攻（赤）の番で時間切れなら、次の番まで打ってから終える（必ず後攻まで）
+   */
   endTurn() {
+    if (this.timeLimit && this.startedAt !== null && !this.winner) {
+      if (this.finalTurn || (this.timeLeft() <= 0 && this.currentBall.team === 'white')) { this.finishByTime(); return; }
+      if (this.timeLeft() <= 0) { this.finalTurn = true; this.emit('timeup', {}); }
+    }
     const n = this.balls.length;
     const i = this.balls.indexOf(this.currentBall);
     for (let k = 1; k <= n; k++) {
@@ -160,6 +177,35 @@ GB.Game = class {
       if (!next.finished) { this.startTurn(next); return; }
     }
     // ここには来ない（どちらかのチームの球が全部上がった時点で試合終了になるため）
+  }
+
+  /** 時間切れ：点数の多いチームの勝ち。同点なら引き分け（winner = 'draw'） */
+  finishByTime() {
+    const { red, white } = this.scores;
+    this.winner = red > white ? 'red' : white > red ? 'white' : 'draw';
+    this.byTime = true;
+    this.endedAt = performance.now();
+    this.emit('win', { team: this.winner, byTime: true });
+    this.emit('change');
+  }
+
+  /** 時間の上限がある試合で、打たずに15秒たったとき：この打撃は終わり（継続打撃・スパークも打たずに番を終える） */
+  forfeitShot() {
+    if (!this.canShoot()) return false;
+    const me = this.currentBall;
+    this.sparkQueue = [];
+    this.touched = [];
+    this.turnNote = `${this.ballName(me)}は${GB.Config.match.shotClock}秒たったので打撃終了。`;
+    this.emit('timeout', { ball: me });
+    this.endTurn();
+    this.emit('change');
+    return true;
+  }
+
+  /** 結果の文字：「赤チームの勝ち」または「引き分け」 */
+  resultText() {
+    if (this.winner === 'draw') return '引き分け';
+    return this.winner ? `${this.teamName(this.winner)}チームの勝ち` : '';
   }
 
   get isSettled() {
@@ -298,6 +344,8 @@ GB.Game = class {
       balls: this.balls.map(b => Object.fromEntries(keys.map(k => [k, b[k]]))),
       scores: { ...this.scores },
       current: this.balls.indexOf(this.currentBall),
+      timeLimit: this.timeLimit,
+      finalTurn: this.finalTurn,
       elapsedMs: this.startedAt === null ? null : performance.now() - this.startedAt,
     };
   }
@@ -315,6 +363,8 @@ GB.Game = class {
     });
     this.scores = { ...d.scores };
     this.startedAt = d.elapsedMs === null ? null : performance.now() - d.elapsedMs;
+    this.timeLimit = d.timeLimit || 0;
+    this.finalTurn = !!d.finalTurn;
     this.startTurn(this.balls[d.current]);
     return true;
   }

@@ -1807,3 +1807,36 @@ body {
 #rollBtn:not([hidden]) ~ #cpuThink, #rollBtn:not([hidden]) ~ #aimTag { top: 58px; }
 /* C：メニューの「球の数」の下に「1チーム」と小さく */
 .mn-label small { display: block; font-size: 10px; font-weight: 800; line-height: 1.1; }
+
+/* 時間の上限：残り時間と打つまでの持ち時間（ミニマップの下）。残り5秒は赤く */
+#clock {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 2.5px solid var(--navy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font-family: var(--pop-font);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#clock[hidden] { display: none; }
+#clockShot { padding: 0 6px; border-radius: 999px; background: var(--navy-soft); font-weight: 900; }
+#clockShot[hidden] { display: none; }
+#clock.hurry #clockShot { background: #e53935; color: #fff; }
+
+/* メニューに「球の数」「時間」の行が増えたので、背の低い画面ではロゴを小さく・すき間を詰めて、スクロールなしで収める */
+@media (max-height: 860px) {
+  .mn-logo { width: min(180px, 55%); }
+  .mn-card { gap: 9px; }
+}
+
+/* 引き分け（時間切れで同点）：結果の題は黄色に紺の字 */
+.rs-title.draw { background: #ffd23f; color: #13235b; }
+#winText.draw { color: var(--navy); }
