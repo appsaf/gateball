@@ -30,6 +30,7 @@ npx --yes serve . -l 5173
 - `js/renderer.js` 上から見たコート
 - `js/behind.js` 球の後ろからの視点と、打つ操作
 - `js/cpu.js` CPU の考え方
+- `js/input.js` 上からの画面のタッチ・マウス操作（ドラッグで打つ・画面移動、ピンチやホイールで拡大縮小）
 - `js/effects.js` コートの上の演出
 - `js/main.js` 全体のつなぎ（メニュー・HUD・お知らせ・スコアボード）
 - `sw.js` オフライン用の Service Worker
