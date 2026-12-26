@@ -16,6 +16,12 @@
   --warn: #e8890c;
   --radius: 14px;
   --shadow: 0 4px 16px rgba(30, 50, 40, 0.10), 0 1px 3px rgba(30, 50, 40, 0.08);
+  /* ポップな部品（スコアボード・結果画面と同じ）：紺のふち・黄色いボタン・丸い字 */
+  --navy: #13235b;
+  --navy-soft: #e9eef8;
+  --yellow: #ffd23f;
+  --pop-shadow: 0 3px 0 rgba(19, 35, 91, 0.3);
+  --pop-font: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", system-ui, sans-serif;
 }
 
 html, body {
@@ -43,14 +49,15 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 8px 12px;
+  background: #fff;
+  border: 3px solid var(--navy);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 rgba(19, 35, 91, 0.3), 0 8px 16px rgba(0, 20, 60, 0.12);
+  color: var(--navy);
+  font-family: var(--pop-font);
   font-size: 14px;
+  font-weight: 800;
 }
 
 #hud {
@@ -69,10 +76,11 @@ body {
   overflow-y: auto;
   touch-action: pan-y; /* 長いときは指でスクロールできるように（body は touch-action: none） */
   padding: 10px 14px;
-  border-radius: 12px;
+  border: 3px solid var(--navy);
+  border-radius: 14px;
   background: #fff;
-  box-shadow: var(--shadow);
-  font-weight: 600;
+  box-shadow: 0 4px 0 rgba(19, 35, 91, 0.3), var(--shadow);
+  font-weight: 700;
   line-height: 1.45;
 }
 #status { margin: 0; }
@@ -92,14 +100,16 @@ body {
   gap: 6px;
   margin: 4px 0;
 }
-.help-guide b { color: var(--accent-dark); }
+.help-guide b { color: var(--navy); }
 #helpBox::before { /* 吹き出しの三角（「？」ボタンを指す） */
   content: "";
   position: absolute;
-  top: -6px;
+  top: -9px;
   left: 18px;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
+  border-top: 3px solid var(--navy);
+  border-left: 3px solid var(--navy);
   background: #fff;
   transform: rotate(45deg);
 }
@@ -111,68 +121,61 @@ body {
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  font-size: 18px;
-  border-color: #d8ded9;
-  background: #fff;
-  color: var(--accent-dark);
-  font-weight: 800;
+  font-size: 19px;
+  font-weight: 900;
 }
 #hud.help-open #helpBtn {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
+  background: var(--navy);
+  color: var(--yellow);
 }
 
 /* 目標・得点・番は小さな札 */
 #target, #score, #shots {
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
-  background: #f1f4f2;
-  color: var(--text);
+  background: var(--navy-soft);
+  color: var(--navy);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 900;
   white-space: nowrap;
 }
 
 #shots {
-  background: var(--accent-soft);
-  color: var(--accent-dark);
+  background: var(--navy);
+  color: var(--yellow);
 }
 
 /* 得点の札は押すとスコアボードが開く */
 #score { cursor: pointer; }
-#score:hover { background: #e6ebe8; }
+#score:hover { background: #dce4f3; }
 
 #hud button {
   min-height: 40px;
   padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  border: 2.5px solid var(--navy);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--pop-shadow);
+  color: var(--navy);
   font: inherit;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 900;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
 }
 
-#hud button:active { transform: scale(0.96); }
+#hud button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(19, 35, 91, 0.3); }
 
+/* 「全体表示」は黄色いボタン */
 #fitBtn {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(46, 157, 91, 0.35);
+  background: linear-gradient(#ffd23f, #ffb300);
+  color: #5a2d00;
 }
-#fitBtn:hover { background: var(--accent-dark); }
 
 #viewBtn { margin-left: auto; }
 
-#viewBtn, #resetBtn {
-  background: #fff;
-  border-color: #d8ded9;
-  color: var(--text-sub);
-}
-#resetBtn:hover { background: #f5f7f5; }
+#viewBtn:hover, #resetBtn:hover { background: var(--navy-soft); }
 
 /* 打順の一覧：黒い帯の小さい得点計（球の番号＋液晶風の得点）。押すとスコアボード */
 #order {
@@ -1606,11 +1609,15 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
     border-radius: 50%;
     font-size: 18px;
   }
-  #hud { column-gap: 4px; padding: 6px 8px; flex-wrap: nowrap; }
+  #hud { column-gap: 4px; padding: 5px 6px; flex-wrap: nowrap; border-width: 2.5px; }
+  /* 狭い画面では、札とボタンの字だけ幅の狭いふつうの太字にして1段に収める */
+  #target, #score, #hud button {
+    font-family: system-ui, -apple-system, "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+    font-weight: 800;
+  }
   #target, #score, #shots {
-    padding: 5px 6px;
+    padding: 4px 6px;
     font-size: 14px;
-    color: var(--text);
     /* 幅が足りないときは2段にせず、札を縮めて「…」で省く */
     min-width: 0;
     flex: 0 1 auto;
@@ -1620,8 +1627,7 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   #hud button { flex: none; }
   #hud button {
     min-height: 40px;
-    padding: 0 10px;
-    border-radius: 10px;
+    padding: 0 9px;
     font-size: 14px;
   }
   /* 「〇〇の番」は案内文と打順の一覧にも出ているので、狭い画面では省く */
