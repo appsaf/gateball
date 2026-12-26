@@ -1433,6 +1433,158 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
 }
 .sb-close:active { transform: translateY(3px); box-shadow: 0 1px 0 #c47f00; }
 
+/* ===== 試合終了の結果画面（スコアボードと同じ白いカード・紺のフチ・丸い数字） ===== */
+#result {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow-y: auto;
+  background: rgba(19, 35, 91, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+#result[hidden] { display: none; }
+.rs-body {
+  position: relative;
+  width: min(440px, 100%);
+  margin: auto;
+  padding: 30px 14px 16px;
+  border: 4px solid #13235b;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 8px 0 rgba(19, 35, 91, 0.35), 0 18px 36px rgba(0, 20, 60, 0.35);
+  color: #13235b;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "BIZ UDPGothic", "Yu Gothic UI", system-ui, sans-serif;
+  font-weight: 800;
+  text-align: center;
+  animation: rs-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes rs-pop {
+  from { transform: scale(0.6) rotate(-4deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+/* 「〇チームの勝ち！」：チームの色の札。白チームは紺の札に白い字 */
+.rs-title {
+  display: inline-block;
+  margin: 4px 0 0;
+  padding: 8px 22px;
+  border: 3px solid #fff;
+  border-radius: 18px;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  box-shadow: 0 0 0 3px #13235b, 0 6px 0 3px rgba(19, 35, 91, 0.3);
+  animation: rs-title 0.6s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+.rs-title.red { background: #e8484d; }
+.rs-title.white { background: #13235b; color: #ffd23f; }
+@keyframes rs-title {
+  from { transform: scale(0.3); }
+  to { transform: scale(1); }
+}
+.rs-sub {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+.rs-sub[hidden] { display: none; }
+/* 大きな得点「赤 15 − 10 白」 */
+.rs-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 10px;
+  line-height: 1;
+}
+.rs-team {
+  font-size: 18px;
+  font-weight: 900;
+}
+.rs-team.red { color: #e8484d; }
+.rs-big {
+  min-width: 64px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.rs-big.red { background: #e8484d; color: #fff; }
+.rs-big.white { background: #e9eef8; color: #13235b; box-shadow: inset 0 0 0 3px #13235b; }
+.rs-big.win { animation: sb-win 0.9s ease-in-out infinite alternate; }
+.rs-dash { font-size: 28px; font-weight: 900; }
+.rs-rows { display: grid; gap: 8px; }
+.rs-rows .sb-row { padding: 8px; }
+.rs-time {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 900;
+}
+.rs-time .sb-num { font-size: 18px; }
+.rs-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.rs-btns .rs-again {
+  flex-basis: 100%;
+  max-width: 260px;
+  margin: 0 auto;
+  padding: 10px 34px;
+  font-size: 20px;
+}
+.rs-sub-btn {
+  padding: 8px 18px;
+  border: 3px solid #13235b;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(19, 35, 91, 0.35);
+  color: #13235b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.rs-sub-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(19, 35, 91, 0.35); }
+@media (max-width: 600px) {
+  .rs-body { padding: 26px 10px 14px; }
+  .rs-title { font-size: 26px; padding: 7px 16px; }
+  .rs-big { font-size: 40px; min-width: 56px; }
+}
+/* 横向きで高さが低いとき：左に勝敗と得点、右に球ごとの得点、下の段にボタンを横に並べる */
+@media (max-height: 500px) and (orientation: landscape) {
+  .rs-body {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "title rows" "sub rows" "score rows" "score time" "btns btns";
+    column-gap: 16px;
+    align-items: center;
+    width: min(720px, 100%);
+    padding: 22px 14px 12px;
+  }
+  .rs-title { grid-area: title; font-size: 24px; justify-self: center; }
+  .rs-sub { grid-area: sub; margin-top: 4px; font-size: 13px; }
+  .rs-score { grid-area: score; margin: 6px 0 0; align-self: start; }
+  .rs-big { font-size: 38px; }
+  .rs-rows { grid-area: rows; }
+  .rs-rows .sb-cell { width: 48px; height: 48px; }
+  .rs-rows .sb-cell .sb-num { font-size: 20px; }
+  .rs-time { grid-area: time; margin-top: 4px; }
+  .rs-btns { grid-area: btns; flex-wrap: nowrap; margin-top: 8px; gap: 10px; }
+  .rs-btns .rs-again { flex-basis: auto; margin: 0; padding: 6px 30px; font-size: 17px; }
+  .rs-sub-btn { padding: 6px 14px; font-size: 13px; }
+}
+
 /* スマホなど幅が狭いとき：案内文を1段目に横幅いっぱいで出し、残りは2段目に並べる */
 @media (max-width: 600px) {
   body {
