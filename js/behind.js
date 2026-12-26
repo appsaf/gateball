@@ -1068,6 +1068,45 @@ GB.BehindView = class {
     return Math.max(min, (this.focal * realW) / d);
   }
 
+  /** 目標を光らせる強さ（0〜1）：ゆっくり明るくなったり暗くなったりする */
+  glow() {
+    return 0.5 + 0.5 * Math.sin(performance.now() / 260);
+  }
+
+  /** 縦の棒・横の棒をつないだ線を、紺のふち・白い本体・光の筋の3重で描く（芝の上でもくっきり見える） */
+  strokeBar(pts, w, active) {
+    const ctx = this.ctx;
+    const path = () => {
+      ctx.beginPath();
+      pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (active) { // 目標：黄色い光の輪
+      path();
+      ctx.strokeStyle = `rgba(255,214,51,${0.35 + 0.35 * this.glow()})`;
+      ctx.lineWidth = w + Math.max(8, w * 2.2);
+      ctx.stroke();
+    }
+    path();
+    ctx.strokeStyle = 'rgba(19,35,91,0.75)';
+    ctx.lineWidth = w + Math.max(2, w * 0.6);
+    ctx.stroke();
+    path();
+    ctx.strokeStyle = active ? '#fff6c2' : '#ffffff';
+    ctx.lineWidth = w;
+    ctx.stroke();
+    if (w >= 3) { // 近いときだけ、棒の左側に光の筋
+      ctx.save();
+      ctx.translate(-w * 0.18, -w * 0.1);
+      path();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = w * 0.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   drawGate(g, active) {
     const ctx = this.ctx;
     const gh = GB.Config.gate.height;
@@ -1077,38 +1116,48 @@ GB.BehindView = class {
     if (!a || !at || !b || !bt) return; // カメラの後ろ
 
     // 目標ゲートは足元を黄色く光らせる
-    if (active) this.groundLine(p1.x, p1.y, p2.x, p2.y, 0.08, 'rgba(255,225,77,0.75)');
-    // 影（右下へ少し落とす）
-    this.groundLine(p1.x + 0.02, p1.y + 0.03, p2.x + 0.02, p2.y + 0.03, 0.02, 'rgba(20,50,25,0.25)');
+    if (active) this.groundLine(p1.x, p1.y, p2.x, p2.y, 0.1, `rgba(255,225,77,${0.5 + 0.35 * this.glow()})`);
+    // 影（右下へ少し落とす）。足元には小さな丸い影
+    this.groundLine(p1.x + 0.02, p1.y + 0.03, p2.x + 0.02, p2.y + 0.03, 0.025, 'rgba(20,50,25,0.28)');
+    this.groundCircle(p1.x, p1.y, 0.02, 'rgba(20,50,25,0.3)');
+    this.groundCircle(p2.x, p2.y, 0.02, 'rgba(20,50,25,0.3)');
 
     const d = (a.d + b.d) / 2;
-    ctx.lineWidth = this.thick(GB.Config.gate.postRadius * 2, d, 1.5);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = active ? '#fff3a6' : '#f7f9f7';
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(at.x, at.y);
-    ctx.lineTo(bt.x, bt.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+    this.strokeBar([a, at, bt, b], this.thick(GB.Config.gate.postRadius * 2, d, 2.2), active);
 
-    // 番号の札：ゲートの上に浮かべる
-    const lp = this.project(g.x, g.y, gh + 0.18);
+    // 番号の札：ゲートの上に浮かべる。紺のふちの丸（目標は黄色で少し大きく、上下にゆれる）
+    const lp = this.project(g.x, g.y, gh + 0.2);
     if (!lp) return;
-    const fs = Math.round(Math.min(22, Math.max(11, this.focal * 0.12 / lp.d)));
+    let fs = Math.round(Math.min(24, Math.max(12, this.focal * 0.13 / lp.d)));
+    let y = lp.y;
+    if (active) { fs = Math.round(fs * 1.15); y -= 3 * this.glow(); }
+    const r = fs * 0.85;
+    // 札からゲートの真ん中へ細い線（どのゲートの札か分かるように）
+    const mid = this.project(g.x, g.y, gh);
+    if (mid && mid.y - (y + r) > 4) {
+      ctx.strokeStyle = active ? 'rgba(255,214,51,0.9)' : 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lp.x, y + r);
+      ctx.lineTo(mid.x, mid.y - 2);
+      ctx.stroke();
+    }
     ctx.beginPath();
-    ctx.arc(lp.x, lp.y, fs * 0.85, 0, Math.PI * 2);
-    ctx.fillStyle = active ? '#ffe14d' : 'rgba(255,255,255,0.9)';
+    ctx.arc(lp.x, y + 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(19,35,91,0.3)'; // 札の影
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(lp.x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = active ? '#ffd23f' : '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#13235b';
+    ctx.lineWidth = Math.max(2, fs * 0.14);
     ctx.stroke();
-    ctx.fillStyle = active ? '#4a3b00' : '#2f5a35';
-    ctx.font = `800 ${fs}px ${GB.Renderer.FONT}`;
+    ctx.fillStyle = '#13235b';
+    ctx.font = `900 ${fs}px ${GB.Renderer.FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(g.index + 1), lp.x, lp.y + 1);
+    ctx.fillText(String(g.index + 1), lp.x, y + 1);
   }
 
   drawPole(p, active) {
@@ -1116,18 +1165,47 @@ GB.BehindView = class {
     const { radius, height } = GB.Config.pole;
     const bot = this.project(p.x, p.y, 0), top = this.project(p.x, p.y, height);
     if (!bot || !top) return;
-    if (active) this.groundCircle(p.x, p.y, 0.12, 'rgba(255,225,77,0.6)');
-    this.groundLine(p.x, p.y, p.x + 0.06, p.y + 0.09, 0.02, 'rgba(20,50,25,0.25)'); // 影
+    if (active) {
+      this.groundCircle(p.x, p.y, 0.16, `rgba(255,225,77,${0.35 + 0.3 * this.glow()})`);
+      this.groundCircle(p.x, p.y, 0.09, 'rgba(255,225,77,0.6)');
+    }
+    this.groundLine(p.x, p.y, p.x + 0.06, p.y + 0.09, 0.03, 'rgba(20,50,25,0.28)'); // 影
+    this.groundCircle(p.x, p.y, radius * 1.6, 'rgba(20,50,25,0.3)');
 
-    const w = this.thick(radius * 2, bot.d, 2.5);
-    const g = ctx.createLinearGradient(bot.x - w / 2, 0, bot.x + w / 2, 0);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(1, '#c9cfcb');
-    ctx.fillStyle = g;
-    ctx.fillRect(bot.x - w / 2, top.y, w, bot.y - top.y);
-    // てっぺんの赤
-    ctx.fillStyle = '#e5484d';
-    ctx.fillRect(top.x - w / 2, top.y, w, Math.max(2, (bot.y - top.y) * 0.15));
+    const w = this.thick(radius * 2, bot.d, 4);
+    const h = bot.y - top.y;
+    const x0 = bot.x - w / 2;
+    // 目標：黄色い光の柱
+    if (active) {
+      ctx.fillStyle = `rgba(255,214,51,${0.3 + 0.3 * this.glow()})`;
+      const pad = Math.max(5, w * 0.8);
+      ctx.beginPath();
+      ctx.roundRect(x0 - pad, top.y - pad, w + pad * 2, h + pad * 2, pad);
+      ctx.fill();
+    }
+    // 紺のふち
+    const edge = Math.max(1.5, w * 0.15);
+    ctx.fillStyle = 'rgba(19,35,91,0.8)';
+    ctx.beginPath();
+    ctx.roundRect(x0 - edge, top.y - edge, w + edge * 2, h + edge, [w / 2 + edge, w / 2 + edge, 0, 0]);
+    ctx.fill();
+    // 赤白の縞（上から赤・白・赤・白・赤）。丸みは横のグラデーションで
+    const bands = 5;
+    for (let i = 0; i < bands; i++) {
+      const y1 = top.y + (h * i) / bands, y2 = top.y + (h * (i + 1)) / bands;
+      const red = i % 2 === 0;
+      const gr = ctx.createLinearGradient(x0, 0, x0 + w, 0);
+      gr.addColorStop(0, red ? '#ff7a7e' : '#ffffff');
+      gr.addColorStop(0.45, red ? '#e5484d' : '#f3f5f4');
+      gr.addColorStop(1, red ? '#a92328' : '#b9c1bd');
+      ctx.fillStyle = gr;
+      ctx.fillRect(x0, y1, w, y2 - y1 + 0.5);
+    }
+    // てっぺんの丸いふた
+    ctx.beginPath();
+    ctx.ellipse(top.x, top.y, w / 2, Math.max(1.5, w * 0.22), 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff8a8d';
+    ctx.fill();
   }
 
   drawBall(b, faded, current, marked) {
