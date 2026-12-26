@@ -305,6 +305,7 @@
   };
   const refreshOrder = () => {
     orderEl.innerHTML = '';
+    orderEl.classList.toggle('many', game.balls.length > 6); // 球が多いときは得点を球に重ねて1段に収める
     const now = performance.now();
     const current = game.winner ? null : game.currentBall;
     if (current && prevCurrent !== current) arriveAt = now;
@@ -362,10 +363,11 @@
   helpBtn.addEventListener('click', () => setHelp(!hudEl.classList.contains('help-open')));
   document.getElementById('stage').addEventListener('pointerdown', () => setHelp(false));
 
-  // スコアボード：上段 赤1・3・5、下段 白2・4・6、中帯に今の番と経過時間
+  // スコアボード：上段 赤（1・3・5…）、下段 白（2・4・6…）、中帯に今の番と経過時間
   const scoreboard = document.getElementById('scoreboard');
   // 打順の位置ごとのマス（リセットで球は作り直されるので、球ではなく位置で持つ）
   // 結果画面にも同じ丸いマスを並べる
+  // 球の数が変わったら（メニューで選び直したら）作り直す
   const makeCells = (redId, whiteId) => game.balls.map(b => {
     const cell = el('div', 'sb-cell');
     const lcd = el('span', 'sb-num', '0');
@@ -373,7 +375,14 @@
     document.getElementById(b.team === 'red' ? redId : whiteId).append(cell);
     return { cell, lcd };
   });
-  const sbCells = [...makeCells('sbRed', 'sbWhite'), ...makeCells('rsRedCells', 'rsWhiteCells')];
+  let sbCells = [];
+  const buildCells = () => {
+    for (const id of ['sbRed', 'sbWhite', 'rsRedCells', 'rsWhiteCells']) document.getElementById(id).replaceChildren();
+    sbCells = [...makeCells('sbRed', 'sbWhite'), ...makeCells('rsRedCells', 'rsWhiteCells')];
+    scoreboard.classList.toggle('many', game.teamSize >= 4);
+    document.getElementById('result').classList.toggle('many', game.teamSize >= 4);
+  };
+  buildCells();
   /** 球ごとの得点（通ったゲートの数と上がりから出す。巻き戻しでもずれない） */
   const ballScore = b => b.nextGate * GB.Config.score.gate + (b.finished ? GB.Config.score.goal : 0);
   const sbRows = {
@@ -381,6 +390,7 @@
     white: scoreboard.querySelector('.sb-row.white'),
   };
   const refreshScoreboard = () => {
+    if (sbCells.length !== game.balls.length * 2) buildCells();
     sbCells.forEach(({ cell, lcd }, i) => {
       const b = game.balls[i % game.balls.length];
       lcd.textContent = String(ballScore(b));
@@ -430,11 +440,13 @@
     const win = game.winner;
     const title = document.getElementById('rsTitle');
     title.className = `rs-title ${win}`;
-    title.textContent = `${game.teamName(win)}チームの勝ち！`;
+    title.textContent = `${game.resultText()}！`;
     const sub = document.getElementById('rsSub');
-    sub.textContent = match && match.kind === 'cpu'
-      ? (win === match.human ? 'あなたの勝ち！ おめでとう！' : 'ざんねん… もう一度ちょうせんしよう！')
-      : 'おめでとう！';
+    const timeNote = game.byTime ? '時間切れ・点数で勝負　' : '';
+    sub.textContent = timeNote + (win === 'draw' ? 'いい勝負！'
+      : match && match.kind === 'cpu'
+        ? (win === match.human ? 'あなたの勝ち！ おめでとう！' : 'ざんねん… もう一度ちょうせんしよう！')
+        : 'おめでとう！');
     sub.hidden = false;
     for (const team of ['red', 'white']) {
       const big = document.getElementById(team === 'red' ? 'rsRed' : 'rsWhite');
@@ -469,7 +481,7 @@
     winBar.hidden = !game.winner;
     if (game.winner) {
       winText.className = game.winner;
-      winText.textContent = `${game.teamName(game.winner)}チームの勝ち（赤 ${game.scores.red} − ${game.scores.white} 白）`;
+      winText.textContent = `${game.resultText()}（赤 ${game.scores.red} − ${game.scores.white} 白）`;
     }
   };
   game.on('change', refreshHud);
@@ -636,7 +648,7 @@
   // 勝ったら知らせを出してから、少し待って結果画面を開く
   let winTimer = null;
   game.on('win', ({ team }) => {
-    announce(`${game.teamName(team)}チームの勝ち！`, 'win');
+    announce(`${game.resultText()}！`, 'win', game.byTime ? '時間切れ・点数で勝負' : undefined);
     if (!(match && match.kind === 'cpu' && team !== match.human)) confetti(); // CPU に負けたときは降らせない
     renderer.resetView(); // コート全体を見せる
     winTimer = setTimeout(openResult, 1600);
@@ -652,7 +664,7 @@
     const note = game.outNote; // アウトボールになった球があれば先頭に出す
     let text;
     if (game.winner) {
-      text = `${game.turnNote}${game.teamName(game.winner)}チームの勝ち！（「もう一度」で同じ遊び方、「メニュー」で遊び方を選び直し）`;
+      text = `${game.turnNote}${game.resultText()}！（「もう一度」で同じ遊び方、「メニュー」で遊び方を選び直し）`;
     } else if (target) {
       const rest = game.sparkQueue.length - 1;
       const more = rest > 0 ? `（このあと残り${rest}球）` : '';
@@ -686,7 +698,8 @@
     closeHandoff();
     behind.abort(); // 振っている途中の打撃が、新しい試合で打たれないように
     cpuJob = null;  // CPU が考えていた打ち方も捨てる
-    game.reset(); // 「赤1の番！」が出る
+    game.timeLimit = ((match && match.time) || 0) * 60; // 試合時間の上限（秒）
+    game.reset(match && match.size); // 「赤1の番！」が出る。球の数は選んだ遊び方のもの
     clearTimeout(winTimer);
     closeScoreboard();
     closeResult();
@@ -704,12 +717,16 @@
   const mnBack = document.getElementById('mnBack');
   const cpuLevels = GB.Config.cpu.levels;
   const menuPref = (() => {
-    const def = { human: 'red', level: GB.Config.cpu.defaultLevel };
+    const T = GB.Config.team;
+    const times = GB.Config.match.timeChoices;
+    const def = { human: 'red', level: GB.Config.cpu.defaultLevel, size: T.size, time: 0 };
     try {
       const saved = JSON.parse(localStorage.getItem(MENU_KEY) || '{}');
       return {
         human: saved.human === 'white' ? 'white' : 'red',
         level: Number.isInteger(saved.level) && saved.level >= 0 && saved.level < cpuLevels.length ? saved.level : def.level,
+        size: Number.isInteger(saved.size) && saved.size >= T.min && saved.size <= T.max ? saved.size : def.size,
+        time: times.includes(saved.time) ? saved.time : def.time,
       };
     } catch { return def; }
   })();
@@ -730,6 +747,29 @@
     levelBox.append(btn);
     return btn;
   });
+  // 球の数（1チーム 1〜5）
+  const sizeBox = document.getElementById('mnSize');
+  const sizeBtns = [];
+  for (let n = GB.Config.team.min; n <= GB.Config.team.max; n++) {
+    const btn = el('button', '', `${n}個`);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', `1チーム${n}個`);
+    btn.addEventListener('click', () => { menuPref.size = n; saveMenuPref(); refreshMenu(); sparkle(btn); });
+    btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
+    sizeBox.append(btn);
+    sizeBtns.push(btn);
+  }
+  // 試合時間の上限（なし・5〜30分）
+  const timeBox = document.getElementById('mnTime');
+  const timeBtns = GB.Config.match.timeChoices.map(min => {
+    const btn = el('button', '', min ? `${min}分` : 'なし');
+    btn.type = 'button';
+    btn.dataset.min = String(min);
+    btn.addEventListener('click', () => { menuPref.time = min; saveMenuPref(); refreshMenu(); sparkle(btn); });
+    btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
+    timeBox.append(btn);
+    return btn;
+  });
   teamBtns.forEach(btn => {
     btn.addEventListener('click', () => { menuPref.human = btn.dataset.team; saveMenuPref(); refreshMenu(); sparkle(btn); });
     btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
@@ -748,9 +788,50 @@
       wipeTimer = setTimeout(() => { wipeEl.hidden = true; }, 400);
     }, 300);
   };
+  // 「続きから」：番が始まるたびに（1打目より後）試合を端末に保存し、勝敗がついたら消す。
+  // 保存は番の始まりの状態なので、続きはその球の番の頭から
+  const SAVE_KEY = 'gb.save';
+  const loadSave = () => {
+    try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && d.match && d.game ? d : null; } catch { return null; }
+  };
+  game.on('turn', () => {
+    if (!match || game.winner || game.startedAt === null) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ match, game: game.serialize() })); } catch { /* 保存できない端末 */ }
+  });
+  game.on('win', () => localStorage.removeItem(SAVE_KEY));
+  const mnResume = document.getElementById('mnResume');
+  const mnResumeInfo = document.getElementById('mnResumeInfo');
+  mnResume.addEventListener('click', () => {
+    const d = loadSave();
+    if (!d) { refreshMenu(); return; }
+    wipe(() => {
+      clearAnnounce();
+      closeHandoff();
+      behind.abort();
+      cpuJob = null;
+      match = d.match;
+      if (!game.restore(d.game)) { localStorage.removeItem(SAVE_KEY); match = null; game.reset(); refreshMenu(); return; }
+      clearTimeout(winTimer);
+      closeScoreboard();
+      closeResult();
+      setMode('play');
+      menuEl.hidden = true;
+      statusEl.textContent = turnMessage();
+    });
+  });
   function refreshMenu() {
+    // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ
+    const save = !(match && !game.winner) && loadSave();
+    mnResume.hidden = !save;
+    if (save) {
+      const g = save.game, m = save.match;
+      const who = m.kind === 'cpu' ? `CPU（${(cpuLevels[m.level] || cpuLevels[0]).name}）と` : '1台で2人・';
+      mnResumeInfo.textContent = `${who}1チーム${g.teamSize}個${m.time ? `・${m.time}分` : ''}・赤${g.scores.red}−${g.scores.white}白`;
+    }
     teamBtns.forEach(b => b.classList.toggle('on', b.dataset.team === menuPref.human));
     lvBtns.forEach((b, i) => b.classList.toggle('on', i === menuPref.level));
+    sizeBtns.forEach((b, i) => b.classList.toggle('on', i + GB.Config.team.min === menuPref.size));
+    timeBtns.forEach(b => b.classList.toggle('on', Number(b.dataset.min) === menuPref.time));
   }
   const playing = () => match && game.startedAt !== null && !game.winner;
   // 振っている途中（まだ球を打っていない）なら取り消す。メニューの裏で打たれないように。
@@ -760,7 +841,7 @@
   };
   const openMenu = () => {
     refreshMenu();
-    [...teamBtns, ...lvBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
+    [...teamBtns, ...lvBtns, ...sizeBtns, ...timeBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
     // 試合の途中なら「試合にもどる」（1打目の前でも、置き場所や狙いを決めた所へ戻れるように）
     mnBack.hidden = !(match && !game.winner);
     setHelp(false);
@@ -779,8 +860,8 @@
       restart(); // 「赤1の番！」が出る
     });
   };
-  document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp' }));
-  document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level }));
+  document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp', size: menuPref.size, time: menuPref.time }));
+  document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level, size: menuPref.size, time: menuPref.time }));
   mnBack.addEventListener('click', () => wipe(() => { menuEl.hidden = true; }));
   document.getElementById('resetBtn').addEventListener('click', () => { stopSwing(); wipe(openMenu); });
   document.getElementById('rsMenu').addEventListener('click', () => wipe(openMenu));
@@ -875,6 +956,45 @@
 
   let wasMoving = false;
 
+  // ===== 時間の上限 =====
+  // 残り時間（試合の時計）と、打つまでの持ち時間（15秒）。どちらもミニマップの下に出す。
+  // 試合の時計は、メニューを開いている間とアプリを裏に回している間は止める（startedAt をずらす）。
+  // 持ち時間は、打てるようになったら15秒から数え、知らせ・こうたい・スコアボード・振っている間は止める
+  const clockEl = document.getElementById('clock');
+  const clockMatch = document.getElementById('clockMatch');
+  const clockShot = document.getElementById('clockShot');
+  let shotLeft = 0, wasCan = false, lastTick = 0, hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = performance.now(); return; }
+    if (hiddenAt && game.startedAt !== null && !game.winner) game.startedAt += performance.now() - hiddenAt;
+    hiddenAt = 0;
+  });
+  game.on('timeup', () => announce('時間切れ！', 'info', '後攻の番まで打って、点数で勝負', true));
+  game.on('timeout', ({ ball }) => { sound.bad(); announce('打撃終了', 'bad', `${game.ballName(ball)}・${GB.Config.match.shotClock}秒たった`); });
+  const updateClock = frameDt => {
+    const limited = game.timeLimit > 0 && match && mode === 'play' && !game.winner;
+    clockEl.hidden = !limited;
+    if (!limited) { wasCan = false; return; }
+    if (game.startedAt !== null && !menuEl.hidden) game.startedAt += frameDt * 1000; // メニューの間は止める
+    const can = game.canShoot() && menuEl.hidden;
+    if (can && !wasCan) { shotLeft = GB.Config.match.shotClock; lastTick = 0; }
+    wasCan = can;
+    const paused = !scoreboard.hidden || !handoffEl.hidden || annTimer || (behind.swing && !behind.swing.fired);
+    if (can && !paused) {
+      shotLeft -= frameDt;
+      const sec = Math.ceil(shotLeft);
+      if (sec <= 5 && sec > 0 && sec !== lastTick) { lastTick = sec; sound.tap(); } // 残り5秒から音で知らせる
+      if (shotLeft <= 0) { behind.abort(); cpuJob = null; placing = false; game.forfeitShot(); wasCan = false; }
+    }
+    const left = game.timeLeft();
+    const m = Math.floor(left / 60), s = Math.floor(left % 60);
+    clockMatch.textContent = game.finalTurn || left <= 0 ? '時間切れ・この番まで' : `残り ${m}:${String(s).padStart(2, '0')}`;
+    clockShot.textContent = can ? `⏱${Math.max(0, Math.ceil(shotLeft))}` : '';
+    clockShot.hidden = !can;
+    clockEl.classList.toggle('hurry', can && shotLeft <= 5);
+    clockEl.style.top = minimapEl.hidden ? '10px' : `${minimapEl.offsetTop + minimapEl.offsetHeight + 6}px`;
+  };
+
   function loop(now) {
     const frameDt = Math.min((now - last) / 1000, 0.25);
     acc += frameDt;
@@ -915,6 +1035,7 @@
     minimapEl.hidden = !showBehind; // 上からの画面のときは、ミニマップは要らない
     if (showBehind) drawMinimap();
     if (!scoreboard.hidden) refreshTime();
+    updateClock(frameDt);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

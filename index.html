@@ -27,7 +27,7 @@
         <li><b>強さ</b>左下の「ちょっと・ふつう・つよい」で、届く距離の目安が変わる</li>
         <li><b>タッチ</b>自分の球を他の球に当てる → その球をスパーク（足元に置いて飛ばす）</li>
         <li><b>継続打撃</b>ゲート通過・タッチのあとは、もう1回打てる</li>
-        <li><b>勝ち</b>3球とも第1〜第3ゲートを通って、ポールに当てる（上がり）</li>
+        <li><b>勝ち</b>チームの球が全部、第1〜第3ゲートを通って、ポールに当てる（上がり）</li>
       </ul>
       <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
       <label class="help-option"><input type="checkbox" id="handoffToggle" checked> 番が変わったら「渡してね」画面を出す</label>
@@ -53,6 +53,8 @@
     <canvas id="court"></canvas>
     <!-- 左上のミニマップ（押すと大きな地図）と、球が転がる間の見え方の切り替え -->
     <canvas id="minimap" title="地図を開く"></canvas>
+    <!-- 時間の上限がある試合：残り時間と、打つまでの持ち時間（ミニマップの下） -->
+    <div id="clock" hidden aria-live="off"><span id="clockMatch"></span><span id="clockShot"></span></div>
     <button id="rollBtn" type="button" hidden>上から見る</button>
     <!-- 大きな知らせ（タッチ！・ゲート通過！・アウトボール！など）。main.js が出す -->
     <div id="announce" aria-live="polite"></div>
@@ -81,6 +83,20 @@
   <div id="menu" hidden>
     <div class="mn-card" role="dialog" aria-labelledby="mnTitle">
       <h1 id="mnTitle"><img class="mn-logo" src="img/title-logo.png" alt="ねらえ！ゲートボール大作戦" width="900" height="545"></h1>
+      <!-- 前に途中でやめた試合があるときだけ出す（番の始まりから続ける） -->
+      <button class="mn-main mn-resume" id="mnResume" type="button" hidden>
+        <strong>続きから</strong><small id="mnResumeInfo"></small>
+      </button>
+      <!-- 1チームの球の数（1台で2人・CPU と対戦の両方で使う。覚えておく） -->
+      <div class="mn-row mn-size">
+        <span class="mn-label">球の数<small>1チーム</small></span>
+        <div class="mn-seg mn-levels" id="mnSize" role="group" aria-label="1チームの球の数"></div>
+      </div>
+      <!-- 試合時間の上限（なし・5〜30分）。時間切れは後攻の番まで打って点数で勝負。上限があると打つまで15秒 -->
+      <div class="mn-row mn-size">
+        <span class="mn-label">時間</span>
+        <div class="mn-seg mn-levels" id="mnTime" role="group" aria-label="試合時間の上限"></div>
+      </div>
       <button class="mn-main" id="mnPvp" type="button">
         <strong>1台で2人</strong><small>番ごとにスマホを渡して対戦</small>
       </button>

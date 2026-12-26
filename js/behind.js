@@ -612,7 +612,7 @@ GB.BehindView = class {
     if ((aiming && !this.picking) || (ready && this.placing)) this.drawHint(game);
   }
 
-  /** 打順 index（0〜5）の人の絵。読み込みが終わっていなければ null */
+  /** 打順 index（0〜。7人目からは頭からくり返す）の人の絵。読み込みが終わっていなければ null */
   static charImage(index) {
     const list = GB.Config.character.images || [];
     const src = list[(index + list.length) % list.length];
@@ -724,7 +724,7 @@ GB.BehindView = class {
     }
 
     // 色：ポロシャツはチームの色。髪型・肌・ズボンなどは球ごとの人で変える
-    const style = GB.BehindView.PEOPLE[(game.balls.indexOf(me) + 6) % 6];
+    const style = GB.BehindView.PEOPLE[(game.balls.indexOf(me) + 600) % GB.BehindView.PEOPLE.length];
     const shirt = me.color || '#e5484d';
     const ink = me.textColor || '#fff';
     const { skin, skinDark, hair, pants, pantsDark } = style;

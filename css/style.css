@@ -1789,3 +1789,54 @@ body {
 .credit { margin: 8px 0 0; font-size: 12px; color: #6b7a72; }
 .credit a { color: inherit; }
 .mn-credit { text-align: center; margin-top: 6px; }
+
+/* 1チーム4〜5個：スコアボードと結果画面の丸いマスを小さくして1段に収める */
+#scoreboard.many .sb-cells, #result.many .sb-cells { gap: 3px; }
+#scoreboard.many .sb-cell, #result.many .sb-cell { width: 44px; height: 44px; }
+#scoreboard.many .sb-cell small, #result.many .sb-cell small { font-size: 12px; letter-spacing: -0.03em; }
+#scoreboard.many .sb-cell .sb-num, #result.many .sb-cell .sb-num { font-size: 19px; margin-top: 1px; }
+
+/* レビューの直し A：打順の得点は四角い札にして、番号の丸と形で見分ける（「①⓪」が「10」に読めないように） */
+#order .chip .sb-num { border-radius: 5px; }
+/* 球が7個以上（1チーム4〜5個）：得点を球の下に出して、番号に重ねずに10球を1段に収める */
+#order.many { gap: 2px; padding: 3px 4px; }
+#order.many .chip { flex-direction: column; gap: 1px; padding: 1px 0; border-radius: 10px; }
+#order.many .chip .num { width: 24px; height: 24px; font-size: 13px; }
+#order.many .chip .sb-num { min-width: 22px; padding: 0 3px; font-size: 12px; line-height: 1.3; }
+/* D：球が転がる間の「上から見る」ボタンが出ているときは、CPU の札と狙いの札をその下へずらす */
+#rollBtn:not([hidden]) ~ #cpuThink, #rollBtn:not([hidden]) ~ #aimTag { top: 58px; }
+/* C：メニューの「球の数」の下に「1チーム」と小さく */
+.mn-label small { display: block; font-size: 10px; font-weight: 800; line-height: 1.1; }
+
+/* 時間の上限：残り時間と打つまでの持ち時間（ミニマップの下）。残り5秒は赤く */
+#clock {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 2.5px solid var(--navy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font-family: var(--pop-font);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#clock[hidden] { display: none; }
+#clockShot { padding: 0 6px; border-radius: 999px; background: var(--navy-soft); font-weight: 900; }
+#clockShot[hidden] { display: none; }
+#clock.hurry #clockShot { background: #e53935; color: #fff; }
+
+/* メニューに「球の数」「時間」の行が増えたので、背の低い画面ではロゴを小さく・すき間を詰めて、スクロールなしで収める */
+@media (max-height: 860px) {
+  .mn-logo { width: min(180px, 55%); }
+  .mn-card { gap: 9px; }
+}
+
+/* 引き分け（時間切れで同点）：結果の題は黄色に紺の字 */
+.rs-title.draw { background: #ffd23f; color: #13235b; }
+#winText.draw { color: var(--navy); }
