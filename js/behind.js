@@ -1034,11 +1034,21 @@ GB.BehindView = class {
     const { width, height, outfield, lineWidth } = GB.Config.court;
     const o = outfield;
 
-    this.fillRect(-o, -o, width + o, height + o, '#7cc46a'); // 外野
-    this.fillRect(0, 0, width, height, '#5fb553');           // 内野
-    // 芝刈りの縞（1m 幅を 2m ごと）
-    for (let x = -Math.ceil(o); x < width + o; x += 2) {
-      this.fillRect(Math.max(x, -o), -o, Math.min(x + 1, width + o), height + o, 'rgba(255,255,255,0.06)');
+    // コートの周りの土の縁（外側のふちは少し濃く）
+    const sand = 1.2;
+    this.fillRect(-o - sand, -o - sand, width + o + sand, height + o + sand, '#dcc89e');
+    this.groundRectLine(-o - sand, -o - sand, width + o + sand, height + o + sand, 0.12, 'rgba(160,125,70,0.35)');
+    this.groundRectLine(-o - 0.06, -o - 0.06, width + o + 0.06, height + o + 0.06, 0.12, 'rgba(120,95,50,0.25)'); // 芝との境目の影
+    this.fillRect(-o, -o, width + o, height + o, '#74c063'); // 外野
+    this.fillRect(0, 0, width, height, '#58b14c');           // 内野
+    // 芝刈りの帯：縦の帯（明るい・暗いを交互に）に、うすい横の帯を重ねて格子に見せる
+    const band = 1.25;
+    for (let i = 0, x = -o; x < width + o; i++, x += band) {
+      const x2 = Math.min(x + band, width + o);
+      this.fillRect(x, -o, x2, height + o, i % 2 ? 'rgba(0,60,10,0.07)' : 'rgba(255,255,255,0.09)');
+    }
+    for (let j = 0, y = -o; y < height + o; j++, y += band * 2) {
+      if (j % 2) this.fillRect(-o, y, width + o, Math.min(y + band * 2, height + o), 'rgba(255,255,255,0.05)');
     }
     // スタートエリア
     const sa = GB.Config.startArea;
@@ -1047,7 +1057,7 @@ GB.BehindView = class {
     if (this.placing) this.groundRectLine(sa.x1, sa.y1, sa.x2, sa.y2, 0.035, 'rgba(255,225,77,0.95)');
     else this.groundRectLine(sa.x1, sa.y1, sa.x2, sa.y2, 0.02, 'rgba(255,255,255,0.9)');
     // アウトサイドライン・インサイドライン
-    this.groundRectLine(-o, -o, width + o, height + o, lineWidth * 0.6, 'rgba(255,255,255,0.55)');
+    this.groundRectLine(-o, -o, width + o, height + o, lineWidth * 0.7, 'rgba(255,255,255,0.85)');
     // インサイドライン：上からの図と同じく、ラインの内側の縁がコートの境目（ラインの幅はコートの外側）
     const h = lineWidth / 2;
     this.groundRectLine(-h, -h, width + h, height + h, lineWidth, '#fff');
@@ -1055,9 +1065,9 @@ GB.BehindView = class {
     // 遠くほど白くかすむ
     const ctx = this.ctx;
     const hy = this.horizonY;
-    const hh = this.H * 0.08;
+    const hh = this.H * 0.12;
     const haze = ctx.createLinearGradient(0, hy, 0, hy + hh);
-    haze.addColorStop(0, 'rgba(232,244,238,0.7)');
+    haze.addColorStop(0, 'rgba(232,244,238,0.75)');
     haze.addColorStop(1, 'rgba(232,244,238,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, hy, this.W, hh);
