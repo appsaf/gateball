@@ -1789,3 +1789,22 @@ body {
 .credit { margin: 8px 0 0; font-size: 12px; color: #6b7a72; }
 .credit a { color: inherit; }
 .mn-credit { text-align: center; margin-top: 6px; }
+
+/* 球が7個以上（1チーム4〜5個）：打順の得点を球の右下に小さく重ね、10球でも幅 360px の1段に収める */
+#order.many { gap: 3px; padding: 4px 5px; }
+#order.many .chip { position: relative; gap: 0; padding: 1px 5px 3px 1px; }
+#order.many .chip .sb-num {
+  position: absolute;
+  right: -1px;
+  bottom: -2px;
+  min-width: 0;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+/* 1チーム4〜5個：スコアボードと結果画面の丸いマスを小さくして1段に収める */
+#scoreboard.many .sb-cells, #result.many .sb-cells { gap: 3px; }
+#scoreboard.many .sb-cell, #result.many .sb-cell { width: 44px; height: 44px; }
+#scoreboard.many .sb-cell small, #result.many .sb-cell small { font-size: 10px; }
+#scoreboard.many .sb-cell .sb-num, #result.many .sb-cell .sb-num { font-size: 19px; margin-top: 1px; }

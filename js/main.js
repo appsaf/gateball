@@ -305,6 +305,7 @@
   };
   const refreshOrder = () => {
     orderEl.innerHTML = '';
+    orderEl.classList.toggle('many', game.balls.length > 6); // 球が多いときは得点を球に重ねて1段に収める
     const now = performance.now();
     const current = game.winner ? null : game.currentBall;
     if (current && prevCurrent !== current) arriveAt = now;
@@ -362,10 +363,11 @@
   helpBtn.addEventListener('click', () => setHelp(!hudEl.classList.contains('help-open')));
   document.getElementById('stage').addEventListener('pointerdown', () => setHelp(false));
 
-  // スコアボード：上段 赤1・3・5、下段 白2・4・6、中帯に今の番と経過時間
+  // スコアボード：上段 赤（1・3・5…）、下段 白（2・4・6…）、中帯に今の番と経過時間
   const scoreboard = document.getElementById('scoreboard');
   // 打順の位置ごとのマス（リセットで球は作り直されるので、球ではなく位置で持つ）
   // 結果画面にも同じ丸いマスを並べる
+  // 球の数が変わったら（メニューで選び直したら）作り直す
   const makeCells = (redId, whiteId) => game.balls.map(b => {
     const cell = el('div', 'sb-cell');
     const lcd = el('span', 'sb-num', '0');
@@ -373,7 +375,14 @@
     document.getElementById(b.team === 'red' ? redId : whiteId).append(cell);
     return { cell, lcd };
   });
-  const sbCells = [...makeCells('sbRed', 'sbWhite'), ...makeCells('rsRedCells', 'rsWhiteCells')];
+  let sbCells = [];
+  const buildCells = () => {
+    for (const id of ['sbRed', 'sbWhite', 'rsRedCells', 'rsWhiteCells']) document.getElementById(id).replaceChildren();
+    sbCells = [...makeCells('sbRed', 'sbWhite'), ...makeCells('rsRedCells', 'rsWhiteCells')];
+    scoreboard.classList.toggle('many', game.teamSize >= 4);
+    document.getElementById('result').classList.toggle('many', game.teamSize >= 4);
+  };
+  buildCells();
   /** 球ごとの得点（通ったゲートの数と上がりから出す。巻き戻しでもずれない） */
   const ballScore = b => b.nextGate * GB.Config.score.gate + (b.finished ? GB.Config.score.goal : 0);
   const sbRows = {
@@ -381,6 +390,7 @@
     white: scoreboard.querySelector('.sb-row.white'),
   };
   const refreshScoreboard = () => {
+    if (sbCells.length !== game.balls.length * 2) buildCells();
     sbCells.forEach(({ cell, lcd }, i) => {
       const b = game.balls[i % game.balls.length];
       lcd.textContent = String(ballScore(b));
@@ -686,7 +696,7 @@
     closeHandoff();
     behind.abort(); // 振っている途中の打撃が、新しい試合で打たれないように
     cpuJob = null;  // CPU が考えていた打ち方も捨てる
-    game.reset(); // 「赤1の番！」が出る
+    game.reset(match && match.size); // 「赤1の番！」が出る。球の数は選んだ遊び方のもの
     clearTimeout(winTimer);
     closeScoreboard();
     closeResult();
@@ -704,12 +714,14 @@
   const mnBack = document.getElementById('mnBack');
   const cpuLevels = GB.Config.cpu.levels;
   const menuPref = (() => {
-    const def = { human: 'red', level: GB.Config.cpu.defaultLevel };
+    const T = GB.Config.team;
+    const def = { human: 'red', level: GB.Config.cpu.defaultLevel, size: T.size };
     try {
       const saved = JSON.parse(localStorage.getItem(MENU_KEY) || '{}');
       return {
         human: saved.human === 'white' ? 'white' : 'red',
         level: Number.isInteger(saved.level) && saved.level >= 0 && saved.level < cpuLevels.length ? saved.level : def.level,
+        size: Number.isInteger(saved.size) && saved.size >= T.min && saved.size <= T.max ? saved.size : def.size,
       };
     } catch { return def; }
   })();
@@ -730,6 +742,18 @@
     levelBox.append(btn);
     return btn;
   });
+  // 球の数（1チーム 1〜5）
+  const sizeBox = document.getElementById('mnSize');
+  const sizeBtns = [];
+  for (let n = GB.Config.team.min; n <= GB.Config.team.max; n++) {
+    const btn = el('button', '', `${n}個`);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', `1チーム${n}個`);
+    btn.addEventListener('click', () => { menuPref.size = n; saveMenuPref(); refreshMenu(); sparkle(btn); });
+    btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
+    sizeBox.append(btn);
+    sizeBtns.push(btn);
+  }
   teamBtns.forEach(btn => {
     btn.addEventListener('click', () => { menuPref.human = btn.dataset.team; saveMenuPref(); refreshMenu(); sparkle(btn); });
     btn.addEventListener('animationend', e => { if (e.animationName === 'mn-shine') btn.classList.remove('pick'); });
@@ -751,6 +775,7 @@
   function refreshMenu() {
     teamBtns.forEach(b => b.classList.toggle('on', b.dataset.team === menuPref.human));
     lvBtns.forEach((b, i) => b.classList.toggle('on', i === menuPref.level));
+    sizeBtns.forEach((b, i) => b.classList.toggle('on', i + GB.Config.team.min === menuPref.size));
   }
   const playing = () => match && game.startedAt !== null && !game.winner;
   // 振っている途中（まだ球を打っていない）なら取り消す。メニューの裏で打たれないように。
@@ -760,7 +785,7 @@
   };
   const openMenu = () => {
     refreshMenu();
-    [...teamBtns, ...lvBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
+    [...teamBtns, ...lvBtns, ...sizeBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
     // 試合の途中なら「試合にもどる」（1打目の前でも、置き場所や狙いを決めた所へ戻れるように）
     mnBack.hidden = !(match && !game.winner);
     setHelp(false);
@@ -779,8 +804,8 @@
       restart(); // 「赤1の番！」が出る
     });
   };
-  document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp' }));
-  document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level }));
+  document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp', size: menuPref.size }));
+  document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level, size: menuPref.size }));
   mnBack.addEventListener('click', () => wipe(() => { menuEl.hidden = true; }));
   document.getElementById('resetBtn').addEventListener('click', () => { stopSwing(); wipe(openMenu); });
   document.getElementById('rsMenu').addEventListener('click', () => wipe(openMenu));
