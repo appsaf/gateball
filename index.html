@@ -63,7 +63,7 @@
     <section id="aimPicker" hidden aria-label="狙いを選ぶ"></section>
     <button id="aimTag" type="button" hidden></button>
     <!-- CPU の番：「考え中…」と、考えた時間（スマホでの速さの確かめ用）。main.js が出す -->
-    <div id="cpuThink" hidden aria-live="polite"><span id="cpuThinkText">🤖 CPU 考え中…</span><small id="cpuMs"></small></div>
+    <div id="cpuThink" hidden><span class="cpu-col" aria-live="polite"><span id="cpuThinkText">🤖 CPU 考え中…</span><small id="cpuMs"></small></span><button id="cpuFastBtn" type="button" aria-pressed="false" aria-label="CPU の番を早送り">⏩</button></div>
     <!-- 強さの段階（ちょっと／ふつう／つよい）。中身は main.js が作る -->
     <div id="levelBar" role="group" aria-label="強さの段階" hidden></div>
     <!-- 試合終了：勝敗の札と「もう一度」 -->

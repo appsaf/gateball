@@ -1045,6 +1045,21 @@
   const cpuMsEl = document.getElementById('cpuMs');
   // 今の打つ機会の進み具合：null（まだ）/ { stage: 'think'|'place'|'aim'|'fired', since, frames, plan, firedAt }
   let cpuJob = null;
+  // ⏩ 早送り：押すたびにオン・オフ（覚えておく）。オンなら CPU の番の待ちを縮め、転がり・カメラ・振りを速くする
+  const CPU_FAST_KEY = 'gb.cpuFast';
+  const cpuFastBtn = document.getElementById('cpuFastBtn');
+  let cpuFast = localStorage.getItem(CPU_FAST_KEY) === 'on';
+  const showCpuFast = () => cpuFastBtn.setAttribute('aria-pressed', String(cpuFast));
+  showCpuFast();
+  cpuFastBtn.addEventListener('click', () => {
+    cpuFast = !cpuFast;
+    try { localStorage.setItem(CPU_FAST_KEY, cpuFast ? 'on' : 'off'); } catch { /* 保存できない端末 */ }
+    showCpuFast();
+    sound.tap();
+  });
+  /** 今のフレームを何倍速で進めるか（CPU の番で早送りオンのときだけ速い） */
+  const speedNow = () => cpuFast && mode === 'play' && !game.winner && isCpuBall(game.currentBall)
+    && menuEl.hidden && scoreboard.hidden ? GB.Config.cpu.fast.physics : 1;
   const updateCpu = frameDt => {
     const mine = !game.winner && isCpuBall(game.currentBall);
     behind.cpu = mine;
@@ -1081,7 +1096,8 @@
       const b = game.currentBall;
       const dx = job.plan.placeX - b.x;
       const x0 = b.x;
-      if (Math.abs(dx) > 0.005) game.slideStart(Math.sign(dx) * Math.min(Math.abs(dx), 1.5 * frameDt));
+      const step = 1.5 * frameDt * (cpuFast ? cfg.fast.place : 1);
+      if (Math.abs(dx) > 0.005) game.slideStart(Math.sign(dx) * Math.min(Math.abs(dx), step));
       if (Math.abs(dx) <= 0.005 || b.x === x0) { placing = false; job.stage = 'aim'; }
       return;
     }
@@ -1089,8 +1105,10 @@
       behind.userAng = job.plan.ang;
       const da = behind.cam ? Math.atan2(Math.sin(job.plan.ang - behind.cam.ang), Math.cos(job.plan.ang - behind.cam.ang)) : 0;
       const turned = behind.arrived(game) && Math.abs(da) < 0.01;
-      // 最低 turnMinMs は待つ。カメラが回りきらなくても 4秒で打つ（向きは決めた向きのまま）
-      if (now - job.since < cfg.turnMinMs || (!turned && now - job.since < 4000)) return;
+      // 最低 turnMinMs は待つ。カメラが回りきらなくても turnMaxMs で打つ（向きは決めた向きのまま）。早送りなら短く
+      const minMs = cpuFast ? cfg.fast.turnMinMs : cfg.turnMinMs;
+      const maxMs = cpuFast ? cfg.fast.turnMaxMs : cfg.turnMaxMs;
+      if (now - job.since < minMs || (!turned && now - job.since < maxMs)) return;
       behind.cpuFire(job.plan.power, job.plan.ang);
       job.stage = 'fired';
       job.firedAt = now;
@@ -1148,7 +1166,10 @@
 
   function loop(now) {
     const frameDt = Math.min((now - last) / 1000, 0.25);
-    acc += frameDt;
+    // 早送りなら、同じ刻み（dt）で回数だけ増やす（転がった先は等速と同じ）
+    const speed = speedNow();
+    const simDt = frameDt * speed;
+    acc += simDt;
     last = now;
     while (acc >= dt) {
       game.update(dt);
@@ -1162,7 +1183,7 @@
     wasMoving = moving;
     const b = game.currentBall;
     renderer.follow(b.x, b.y);
-    renderer.updateCamera(frameDt);
+    renderer.updateCamera(simDt);
 
     const rolling = !game.isSettled && !behind.isHolding();
     // 試合が終わったら、全部の球が見える上からの図にする
@@ -1174,7 +1195,7 @@
     placeBar.hidden = !(showBehind && behind.placing && !behind.cpu); // CPU の番は人が置き場所を動かせない
     input.enabled = !showBehind; // 上からの画面では拡大・移動だけできる
     rollBtn.hidden = !(mode === 'play' && !game.isSettled);
-    behind.update(game, frameDt);
+    behind.update(game, simDt); // カメラが回る・振る速さも早送りに合わせる
     updateAimUi(showBehind);
     if (showBehind) behind.draw(game);
     else renderer.draw(game);

@@ -598,14 +598,14 @@ body {
 }
 #aimTag:active { transform: scale(0.95); }
 
-/* CPU の番の札（狙いの札と同じ場所。CPU の番は狙いの札を出さない）。押せない */
+/* CPU の番の札（狙いの札と同じ場所。CPU の番は狙いの札を出さない）。札は押せず、右の ⏩ だけ押せる */
 #cpuThink {
   position: absolute;
   top: 10px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 7px 16px;
+  gap: 8px;
+  padding: 4px 4px 4px 14px;
   border: 2.5px solid var(--navy);
   border-radius: 20px;
   background: #fff;
@@ -619,6 +619,23 @@ body {
   pointer-events: none;
 }
 #cpuThink[hidden] { display: none; }
+#cpuThink .cpu-col { display: flex; flex-direction: column; align-items: center; }
+/* 早送り：押すたびにオン・オフ。オンは色を塗る */
+#cpuFastBtn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 2.5px solid var(--navy);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#cpuFastBtn[aria-pressed="true"] { background: var(--navy); color: #fff; }
+#cpuFastBtn:active { transform: scale(0.92); }
 #cpuThink.thinking #cpuThinkText { animation: cpu-think 1s ease-in-out infinite; }
 #cpuMs { font-size: 11px; font-weight: 700; color: var(--text-sub); }
 #cpuMs:empty { display: none; }
