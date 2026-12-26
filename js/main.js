@@ -594,7 +594,7 @@
   game.on('foul', ({ ball, reason }) => announce('反則！', 'bad', reason === 'retouch'
     ? `${game.ballName(ball)}・スパークした球にまた当たった。元に戻してアウトボール`
     : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, true));
-  game.on('retry', ({ ball }) => announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
+  game.on('retry', ({ ball }) => match && match.kind === 'practice' ? null : announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
   // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
   // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。
   // 出す・出さないは「？」の中の切り替えで決め、覚えておく（あとで CPU 対戦・通信対戦では出さない形にする）
@@ -640,6 +640,7 @@
     // リセット直後の最初の番（まだ1打も打っていない）は、渡す必要がない
     // 「渡してね」は 1台で2人のときだけ（CPU と対戦では出さない）
     const wantHandoff = match && match.kind === 'pvp' && handoffToggle.checked && game.startedAt !== null && !game.winner;
+    if (match && match.kind === 'practice') return; // 練習はずっと赤1の番なので知らせない
     if (!wantHandoff) { announceTurn(ball); return; }
     pendingTurn = ball;
     // 止まった瞬間に積まれる知らせもあるので少し待ってから。知らせが出ていれば、出終わってから
@@ -698,6 +699,7 @@
     closeHandoff();
     behind.abort(); // 振っている途中の打撃が、新しい試合で打たれないように
     cpuJob = null;  // CPU が考えていた打ち方も捨てる
+    endPractice();
     game.timeLimit = ((match && match.time) || 0) * 60; // 試合時間の上限（秒）
     game.reset(match && match.size); // 「赤1の番！」が出る。球の数は選んだ遊び方のもの
     clearTimeout(winTimer);
@@ -795,7 +797,7 @@
     try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && d.match && d.game ? d : null; } catch { return null; }
   };
   game.on('turn', () => {
-    if (!match || game.winner || game.startedAt === null) return;
+    if (!match || match.kind === 'practice' || game.winner || game.startedAt === null) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ match, game: game.serialize() })); } catch { /* 保存できない端末 */ }
   });
   game.on('win', () => localStorage.removeItem(SAVE_KEY));
@@ -809,6 +811,7 @@
       closeHandoff();
       behind.abort();
       cpuJob = null;
+      endPractice();
       match = d.match;
       if (!game.restore(d.game)) { localStorage.removeItem(SAVE_KEY); match = null; game.reset(); refreshMenu(); return; }
       clearTimeout(winTimer);
@@ -819,9 +822,157 @@
       statusEl.textContent = turnMessage();
     });
   });
+  // ===== れんしゅう =====
+  // お題：6問を順に。できたら「次のお題へ」、だめなら同じ場面からもう一度。どこまでできたかは端末に覚える。
+  // 自由に打つ：赤1だけを何度でも打てる。「やり直し」で打つ前の位置へ、「スタートへ」で最初から
+  const PRACTICE_KEY = 'gb.practice';
+  const practiceCard = document.getElementById('practiceCard');
+  const pcTitle = document.getElementById('pcTitle');
+  const pcRetry = document.getElementById('pcRetry');
+  const pcStart = document.getElementById('pcStart');
+  const pcNext = document.getElementById('pcNext');
+  const [G1, G2, G3] = GB.Config.layout.gates;
+  const P = GB.Config.layout.pole;
+  const before = (g, d) => ({ x: g.x - g.dir.x * d, y: g.y - g.dir.y * d }); // ゲートの手前 d m
+  const MISSIONS = [
+    { short: '第1ゲート', title: '第1ゲートを通そう', hint: 'スタートの置き場所を決めて、ゲートへまっすぐ', spec: {}, ok: e => e.type === 'gate' && e.gateNumber === 1 },
+    { short: '第2ゲート', title: '第2ゲートを通そう', hint: 'ゲートの正面から。足元の矢印の向きに通す', spec: { red: { ...before(G2, 1.6), nextGate: 1 } }, ok: e => e.type === 'gate' && e.gateNumber === 2 },
+    { short: '白にタッチ', title: '白の球に当てよう（タッチ）', hint: '狙いの札で「白2」を選ぶと狙いやすい', spec: { red: { x: 14, y: 8, nextGate: 1 }, white: { x: 12, y: 8, nextGate: 1 } }, ok: e => e.type === 'touch' },
+    { short: 'スパーク', title: 'スパークで白を飛ばそう', hint: '白に当てたら、白を好きな方へ飛ばす（球から下へ引いて上へはじく）', spec: { red: { x: 14, y: 8, nextGate: 1 }, white: { x: 12, y: 8, nextGate: 1 } }, ok: e => e.type === 'spark' },
+    { short: '第3ゲート', title: '第3ゲートを通そう', hint: '最後のゲート。「ふつう」で軽くはじく（強すぎると外へ出る）', spec: { red: { ...before(G3, 1.5), nextGate: 2 } }, ok: e => e.type === 'gate' && e.gateNumber === 3 },
+    { short: '上がり', title: 'ポールに当てて上がろう', hint: '3つのゲートを通った球は、ポールに当てると上がり', spec: { red: { x: P.x, y: P.y + 1.8, nextGate: 3 } }, ok: e => e.type === 'goal' },
+  ];
+  const practiceDone = () => Math.min(MISSIONS.length, Number(localStorage.getItem(PRACTICE_KEY)) || 0);
+  let practice = null; // { kind: 'mission' | 'free', index, cleared, failTimer, undo }
+  const refreshPracticeCard = () => {
+    const p = practice;
+    practiceCard.hidden = !p;
+    document.body.classList.toggle('practice', !!p);
+    if (!p) return;
+    practiceCard.classList.toggle('done', p.kind === 'mission' && p.cleared);
+    // 1段の細い帯：名前だけ（ヒントは始めたときの知らせと、帯を押したときに出す）
+    if (p.kind === 'free') {
+      pcTitle.textContent = p.goal ? '上がり！「スタートへ」で' : '自由に打つ';
+    } else {
+      const m = MISSIONS[p.index];
+      const last = p.index + 1 >= MISSIONS.length;
+      pcTitle.textContent = p.cleared ? (last ? '全部できた！' : 'できた！') : `お題${p.index + 1}：${m.short}`;
+    }
+    pcStart.hidden = p.kind !== 'free';
+    pcNext.hidden = !(p.kind === 'mission' && p.cleared && p.index + 1 < MISSIONS.length);
+    pcRetry.hidden = p.kind === 'mission' && p.cleared && p.index + 1 >= MISSIONS.length;
+  };
+  const showPracticeHint = () => {
+    const p = practice;
+    if (!p) return;
+    if (p.kind === 'free') announce('自由に打つ', 'info', '何度でも打てる。「やり直し」で打つ前へ');
+    else announce(`お題${p.index + 1}/${MISSIONS.length}：${MISSIONS[p.index].title}`, 'info', MISSIONS[p.index].hint, true);
+  };
+  pcTitle.addEventListener('click', () => { clearAnnounce(); showPracticeHint(); });
+  /** 練習の場面を作る（お題 index の場面、または「自由に打つ」のスタート） */
+  const setupPractice = () => {
+    const p = practice;
+    clearTimeout(p.failTimer);
+    clearAnnounce();
+    behind.abort();
+    p.cleared = false;
+    p.goal = false;
+    p.undo = null;
+    closePicker(); // 狙いのカードは新しい場面で作り直す
+    behind.cancel();
+    game.setupPractice(p.kind === 'mission' ? MISSIONS[p.index].spec : {});
+    placing = game.entering;
+    showPracticeHint();
+    statusEl.textContent = turnMessage();
+    refreshPracticeCard();
+  };
+  const startPractice = (kind, index = 0) => {
+    const go = () => {
+      closeHandoff();
+      cpuJob = null;
+      clearTimeout(winTimer);
+      closeScoreboard();
+      closeResult();
+      match = { kind: 'practice' };
+      practice = { kind, index, cleared: false, failTimer: 0, undo: null };
+      setMode('play');
+      menuEl.hidden = true;
+      setupPractice();
+    };
+    if (playing() && !window.confirm('れんしゅうを始めますか？\n（今の試合は消えます）')) return;
+    wipe(go);
+  };
+  // 次にやるお題から。全部できていたらお題1から
+  document.getElementById('mnMission').addEventListener('click', () => startPractice('mission', practiceDone() >= MISSIONS.length ? 0 : practiceDone()));
+  document.getElementById('mnFree').addEventListener('click', () => startPractice('free'));
+  pcRetry.addEventListener('click', () => {
+    const p = practice;
+    if (!p) return;
+    if (p.kind === 'free' && p.undo) { // 打つ前の位置へ
+      clearAnnounce();
+      behind.abort();
+      closePicker();
+      behind.cancel();
+      game.restore(p.undo); // 赤1の番の頭に戻る
+      p.goal = false;
+      refreshPracticeCard();
+      game.practice = true;
+      p.undo = null;
+      placing = game.entering;
+      return;
+    }
+    setupPractice();
+  });
+  pcStart.addEventListener('click', () => { if (practice) setupPractice(); });
+  pcNext.addEventListener('click', () => {
+    const p = practice;
+    if (!p || !p.cleared || p.index + 1 >= MISSIONS.length) return;
+    p.index++;
+    setupPractice();
+  });
+  // おわる：練習を閉じてメニューへ（「試合にもどる」は出さない）
+  document.getElementById('pcEnd').addEventListener('click', () => { stopSwing(); wipe(() => { endPractice(); match = null; openMenu(); }); });
+  // 打つ直前の状態を覚える（「自由に打つ」のやり直し用）
+  game.on('shot', () => { if (practice && practice.kind === 'free') practice.undo = game.serialize(); }); // 打った瞬間（まだ動く前）の位置
+  // お題ができたか：出来事を見て、止まったところで判定する
+  const missionEvent = type => payload => {
+    const p = practice;
+    if (!p || p.kind !== 'mission' || p.cleared) return;
+    if (MISSIONS[p.index].ok({ type, ...payload })) p.hit = true;
+  };
+  for (const type of ['gate', 'touch', 'spark', 'goal']) game.on(type, missionEvent(type));
+  game.on('goal', () => { if (practice && practice.kind === 'free') { practice.goal = true; refreshPracticeCard(); } });
+  game.on('settled', () => {
+    const p = practice;
+    if (!p || p.kind !== 'mission' || p.cleared) return;
+    if (p.hit) {
+      p.hit = false;
+      p.cleared = true;
+      localStorage.setItem(PRACTICE_KEY, String(Math.max(practiceDone(), p.index + 1)));
+      sound.goal();
+      announce('できた！', 'good', p.index + 1 < MISSIONS.length ? '「次のお題へ」で進もう' : '全部のお題ができた！');
+      if (p.index + 1 >= MISSIONS.length) confetti();
+      refreshPracticeCard();
+      return;
+    }
+    // スパーク打撃の途中（タッチしたあと）はまだ続く。番が赤1の頭に戻ったら、できなかった
+    if (game.phase === 'spark' || game.phase === 'continue') return;
+    announce('おしい！', 'info', 'もう一度やってみよう');
+    p.failTimer = setTimeout(() => { if (practice === p && !p.cleared) setupPractice(); }, 1800);
+  });
+  const endPractice = () => {
+    if (!practice) return;
+    clearTimeout(practice.failTimer);
+    practice = null;
+    game.practice = false;
+    refreshPracticeCard();
+  };
+
   function refreshMenu() {
     // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ
-    const save = !(match && !game.winner) && loadSave();
+    const save = !playing() && loadSave();
+    const done = practiceDone();
+    document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた（お題1から）' : `お題${done + 1}へ（${done}/${MISSIONS.length}できた）`;
     mnResume.hidden = !save;
     if (save) {
       const g = save.game, m = save.match;
@@ -833,7 +984,7 @@
     sizeBtns.forEach((b, i) => b.classList.toggle('on', i + GB.Config.team.min === menuPref.size));
     timeBtns.forEach(b => b.classList.toggle('on', Number(b.dataset.min) === menuPref.time));
   }
-  const playing = () => match && game.startedAt !== null && !game.winner;
+  const playing = () => match && match.kind !== 'practice' && game.startedAt !== null && !game.winner;
   // 振っている途中（まだ球を打っていない）なら取り消す。メニューの裏で打たれないように。
   // 画面の切り替え（wipe）を待つ間にも振りは進むので、ボタンを押した瞬間に呼ぶ。CPU の番なら、戻ってから考え直す
   const stopSwing = () => {
@@ -1036,6 +1187,7 @@
     if (showBehind) drawMinimap();
     if (!scoreboard.hidden) refreshTime();
     updateClock(frameDt);
+    if (practice) practiceCard.style.top = minimapEl.hidden ? '10px' : `${minimapEl.offsetTop + minimapEl.offsetHeight + 6}px`;
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

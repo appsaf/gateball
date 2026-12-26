@@ -1840,3 +1840,79 @@ body {
 /* 引き分け（時間切れで同点）：結果の題は黄色に紺の字 */
 .rs-title.draw { background: #ffd23f; color: #13235b; }
 #winText.draw { color: var(--navy); }
+
+/* ===== れんしゅう ===== */
+.mn-practice { display: flex; gap: 8px; }
+.mn-sub {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 3px solid var(--navy);
+  border-radius: 18px;
+  background: #e7f6ff;
+  color: var(--navy);
+  font: inherit;
+  font-family: var(--pop-font);
+  cursor: pointer;
+  box-shadow: var(--pop-shadow);
+}
+.mn-sub strong { font-size: 16px; }
+.mn-sub small { font-size: 12px; font-weight: 800; }
+/* 練習中のカード：ミニマップの下、横いっぱい */
+#practiceCard {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 12px;
+  border: 2.5px solid var(--navy);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--navy);
+  font-family: var(--pop-font);
+  box-shadow: var(--pop-shadow);
+}
+#practiceCard[hidden] { display: none; }
+#practiceCard.done { background: #fff5c9; border-color: #e0a800; }
+/* 名前（押すとヒント）：1行。長ければ省く */
+.pc-text {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.pc-btns { display: flex; flex: none; gap: 4px; }
+.pc-btns button {
+  min-height: 40px;
+  padding: 0 9px;
+  white-space: nowrap;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.pc-btns button[hidden] { display: none; }
+.pc-btns #pcNext { background: linear-gradient(#ffd23f, #ffb300); color: #5a2d00; }
+/* 練習中は打順の並びと得点を出さない（球は赤1だけ） */
+body.practice #order, body.practice #score { display: none; }
