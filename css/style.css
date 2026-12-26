@@ -8,9 +8,9 @@
   --card-border: rgba(255, 255, 255, 0.9);
   --text: #1f2a24;
   --text-sub: #5f6b64;
-  --accent: #2e9d5b;        /* メインの緑 */
-  --accent-dark: #237a46;
-  --accent-soft: #e3f4e9;
+  --accent: #13235b;        /* メインの色（スコアボードと同じ紺） */
+  --accent-dark: #0b1640;
+  --accent-soft: #e9eef8;
   --red: #e5484d;
   --white-ball: #ffffff;
   --warn: #e8890c;
@@ -296,15 +296,16 @@ body {
   right: 10px;
   min-height: 40px;
   padding: 7px 14px;
-  border: 1px solid #d8ded9;
+  border: 2.5px solid var(--navy);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--text-sub);
+  background: #fff;
+  color: var(--navy);
   font: inherit;
+  font-family: var(--pop-font);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 900;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow: var(--pop-shadow);
 }
 
 /* 最初の球の置き場所を決めるボタン（画面の下の中央） */
@@ -323,24 +324,24 @@ body {
   min-height: 46px; /* 指で押しやすい高さ */
   white-space: nowrap;
   padding: 10px 18px;
-  border: 1px solid #d8ded9;
+  border: 2.5px solid var(--navy);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--text-sub);
+  background: #fff;
+  color: var(--navy);
   font: inherit;
+  font-family: var(--pop-font);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow: var(--pop-shadow);
   touch-action: none;
   user-select: none;
 }
-#placeBar #placeOk {
-  background: var(--accent);
-  border-color: transparent;
-  color: #fff;
+#placeBar #placeOk { /* 決めるボタンは黄色 */
+  background: linear-gradient(#ffd23f, #ffb300);
+  color: #5a2d00;
 }
-#placeBar button:active { transform: scale(0.95); }
+#placeBar button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(19, 35, 91, 0.3); }
 
 /* ===== 試合終了の札（下の真ん中） ===== */
 #winBar {
@@ -354,35 +355,46 @@ body {
   gap: 10px;
   width: max-content;
   max-width: calc(100% - 20px);
-  padding: 10px 12px 10px 18px;
+  padding: 8px 10px 8px 16px;
+  border: 3px solid var(--navy);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: var(--shadow);
+  background: #fff;
+  box-shadow: 0 4px 0 rgba(19, 35, 91, 0.3), var(--shadow);
+  font-family: var(--pop-font);
 }
 #winBar[hidden] { display: none; }
 #winText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis; /* 狭い画面で入りきらない分は「…」（くわしくは結果画面にある） */
   font-size: 16px;
   font-weight: 900;
   white-space: nowrap;
 }
+#winBar button { flex: none; }
 #winText.red { color: var(--red); }
-#winText.white { color: #1f5fa8; }
+#winText.white { color: var(--navy); }
 #winBar button {
-  padding: 8px 14px;
-  border: 1px solid #d8ded9;
+  padding: 7px 14px;
+  border: 2.5px solid var(--navy);
   border-radius: 999px;
   background: #fff;
-  color: var(--text-sub);
+  color: var(--navy);
+  box-shadow: var(--pop-shadow);
   font: inherit;
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 900;
   white-space: nowrap;
   cursor: pointer;
 }
 #winBar #againBtn {
-  background: var(--accent);
-  border-color: transparent;
-  color: #fff;
+  background: linear-gradient(#ffd23f, #ffb300);
+  color: #5a2d00;
+}
+@media (max-width: 600px) {
+  #winBar { gap: 6px; padding: 6px 6px 6px 12px; }
+  #winText { font-size: 14px; }
+  #winBar button { padding: 6px 10px; }
 }
 
 /* ===== 狙いを選ぶカード（画面の下から、すりガラスのカードがはずんで出る） ===== */
@@ -400,11 +412,10 @@ body {
   width: min(100%, 520px);
   padding: 14px 14px 16px;
   border-radius: 22px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(240, 250, 243, 0.62));
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-  box-shadow: 0 18px 40px rgba(20, 50, 30, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
+  border: 3px solid var(--navy);
+  box-shadow: 0 5px 0 rgba(19, 35, 91, 0.3), 0 18px 40px rgba(0, 20, 60, 0.25);
+  font-family: var(--pop-font);
   transform: translateY(120%);
   opacity: 0;
   transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
@@ -414,8 +425,8 @@ body {
   display: block;
   margin: 0 4px 10px;
   font-size: 15px;
-  font-weight: 800;
-  color: var(--text);
+  font-weight: 900;
+  color: var(--navy);
   letter-spacing: 0.04em;
 }
 .aim-options {
@@ -434,30 +445,30 @@ body {
   align-items: center;
   gap: 4px;
   padding: 14px 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 2.5px solid var(--navy);
   border-radius: 18px;
-  background: linear-gradient(180deg, #ffffff, #eef7f1);
-  box-shadow: 0 6px 14px rgba(30, 80, 50, 0.14), inset 0 -3px 0 rgba(46, 157, 91, 0.18);
+  background: #fff;
+  box-shadow: var(--pop-shadow);
   font: inherit;
-  color: var(--text);
+  color: var(--navy);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.aim-option:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(30, 80, 50, 0.2), inset 0 -3px 0 rgba(46, 157, 91, 0.3); }
+.aim-option:hover { transform: translateY(-2px); box-shadow: 0 5px 0 rgba(19, 35, 91, 0.3); }
 .aim-option:active { transform: scale(0.96); }
 /* 選べないカード：薄くしすぎると理由（第1ゲートを通ってから）が読めないので、やや薄く・灰色にするだけ */
 .aim-option:disabled { opacity: 0.72; filter: grayscale(0.8); cursor: default; transform: none; }
 .aim-option:disabled .aim-sub { color: #4a554e; }
-.aim-option:first-child { /* いつもの選択（次のゲート）を少し目立たせる */
-  background: linear-gradient(180deg, #f2fbf5, #d9f1e2);
-  border-color: rgba(46, 157, 91, 0.45);
+.aim-option:first-child { /* いつもの選択（次のゲート）を少し目立たせる：淡い黄色に黄色い輪 */
+  background: #fff6cc;
+  box-shadow: 0 0 0 3px var(--yellow), var(--pop-shadow);
 }
 .aim-icon { display: block; width: 34px; height: 34px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.15)); }
 .aim-icon svg { display: block; width: 100%; height: 100%; }
 .aim-lock { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; }
 #aimTag .tag-icon { display: inline-block; width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }
 #aimTag .tag-icon svg { display: block; width: 100%; height: 100%; }
-.aim-title { font-size: 15px; font-weight: 800; }
+.aim-title { font-size: 15px; font-weight: 900; }
 .aim-sub { font-size: 12px; font-weight: 700; color: var(--text-sub); text-align: center; line-height: 1.3; }
 
 /* ボール・コーナーの画面の見出し */
@@ -465,10 +476,10 @@ body {
 .aim-head .aim-heading { margin: 0; }
 .aim-back {
   padding: 5px 12px;
-  border: none;
+  border: 2px solid var(--navy);
   border-radius: 999px;
-  background: rgba(46, 157, 91, 0.12);
-  color: var(--accent-dark);
+  background: var(--navy-soft);
+  color: var(--navy);
   font: inherit;
   font-size: 13px;
   font-weight: 800;
@@ -560,17 +571,16 @@ body {
   transform: translateX(-50%);
   min-height: 40px;
   padding: 7px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 2.5px solid var(--navy);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: var(--text);
+  background: #fff;
+  color: var(--navy);
   font: inherit;
+  font-family: var(--pop-font);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
-  box-shadow: var(--shadow);
+  box-shadow: var(--pop-shadow);
   white-space: nowrap;
 }
 #aimTag:active { transform: translateX(-50%) scale(0.95); }
@@ -585,16 +595,15 @@ body {
   flex-direction: column;
   align-items: center;
   padding: 7px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 2.5px solid var(--navy);
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: var(--text);
+  background: #fff;
+  color: var(--navy);
+  font-family: var(--pop-font);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   line-height: 1.3;
-  box-shadow: var(--shadow);
+  box-shadow: var(--pop-shadow);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -611,11 +620,11 @@ body {
   bottom: 44px;
   display: flex;
   padding: 3px;
+  border: 2.5px solid var(--navy);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: var(--shadow);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--pop-shadow);
+  font-family: var(--pop-font);
 }
 #levelBar[hidden] { display: none; }
 .level-btn {
@@ -629,18 +638,17 @@ body {
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-sub);
+  color: var(--navy);
   font: inherit;
   line-height: 1.15;
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease;
 }
-.level-btn.on {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 3px 8px rgba(46, 157, 91, 0.35);
+.level-btn.on { /* 選んでいる強さ：紺に黄色い字 */
+  background: var(--navy);
+  color: var(--yellow);
 }
-.level-name { font-size: 14px; font-weight: 800; }
+.level-name { font-size: 14px; font-weight: 900; }
 .level-reach { font-size: 11px; font-weight: 700; opacity: 0.9; }
 
 /* ===== 大きな知らせ（コートの上の方にポンと出て消える） ===== */
