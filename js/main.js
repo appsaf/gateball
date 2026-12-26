@@ -692,13 +692,20 @@
     lvBtns.forEach((b, i) => b.classList.toggle('on', i === menuPref.level));
   }
   const playing = () => match && game.startedAt !== null && !game.winner;
+  // 振っている途中（まだ球を打っていない）なら取り消す。メニューの裏で打たれないように。
+  // 画面の切り替え（wipe）を待つ間にも振りは進むので、ボタンを押した瞬間に呼ぶ。CPU の番なら、戻ってから考え直す
+  const stopSwing = () => {
+    if (behind.swing && !behind.swing.fired) { behind.abort(); cpuJob = null; }
+  };
   const openMenu = () => {
     refreshMenu();
     [...teamBtns, ...lvBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
-    mnBack.hidden = !playing(); // 試合の途中なら「試合にもどる」
+    // 試合の途中なら「試合にもどる」（1打目の前でも、置き場所や狙いを決めた所へ戻れるように）
+    mnBack.hidden = !(match && !game.winner);
     setHelp(false);
     closeScoreboard();
     closeResult();
+    stopSwing();
     behind.cancel();
     menuEl.hidden = false;
   };
@@ -714,7 +721,7 @@
   document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp' }));
   document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level }));
   mnBack.addEventListener('click', () => wipe(() => { menuEl.hidden = true; }));
-  document.getElementById('resetBtn').addEventListener('click', () => wipe(openMenu));
+  document.getElementById('resetBtn').addEventListener('click', () => { stopSwing(); wipe(openMenu); });
   document.getElementById('rsMenu').addEventListener('click', () => wipe(openMenu));
   openMenu(); // タイトルを閉じると、遊び方を選ぶ画面が出ている
 

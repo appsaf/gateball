@@ -87,6 +87,7 @@ GB.Game = class {
     b.stop();
     b.inPlay = true;
     b.gateEntry = null;
+    b.reverseEntry = null;
   }
 
   /** スタートエリアからの1打の前に、球を左右に動かす（スタートエリアの中だけ） */
@@ -143,6 +144,7 @@ GB.Game = class {
     b.stop();
     b.out = false;
     b.gateEntry = null;
+    b.reverseEntry = null;
   }
 
   /** 番を終えて、次の（上がっていない）球の番にする */
@@ -221,7 +223,7 @@ GB.Game = class {
   spark(dx, dy) {
     if (!this.canShoot() || !this.sparkTarget) return false;
     const len = Math.hypot(dx, dy);
-    if (len < 0.1) return false;
+    if (len < GB.Config.shot.minDrag) return false;
     const { maxDrag, maxSpeed } = GB.Config.shot;
     const speed = (Math.min(len, maxDrag) / maxDrag) * maxSpeed;
 
@@ -235,6 +237,7 @@ GB.Game = class {
     // 前のアウトで記録した「出た地点」は捨てる。コートの外に置くしかなかったときは、置いた所を出た地点にする
     target.exitX = target.exitY = null;
     target.gateEntry = null; // 手で置き直したので、ゲートに入っていたことも取り消し
+    target.reverseEntry = null;
     if (this.isOutside(target)) {
       const { width, height } = GB.Config.court;
       target.exitX = Math.min(Math.max(target.x, 0), width);
@@ -252,12 +255,12 @@ GB.Game = class {
     if (!this.canShoot() || this.phase === 'spark') return false;
     const { maxDrag, maxSpeed } = GB.Config.shot;
     const len = Math.hypot(dx, dy);
-    if (len < 0.1) return false;
+    if (len < GB.Config.shot.minDrag) return false;
 
     const power = Math.min(len, maxDrag) / maxDrag; // 0〜1
     const speed = power * maxSpeed;
     // 反則で元に戻すことがある1打（打ち入れ・スパークした後の継続打撃）は、打つ前の状態を残す
-    if (this.reentering || this.sparked.length > 0) this.saveSnapshot();
+    if (this.entering || this.reentering || this.sparked.length > 0) this.saveSnapshot();
     this.retouchFoul = false;
     if (this.startedAt === null) this.startedAt = performance.now();
     this.currentBall.vx = (-dx / len) * speed;
@@ -271,7 +274,7 @@ GB.Game = class {
 
   /** 全球の位置と状態・得点・勝敗を保存する（打ち入れの反則で元に戻すため） */
   saveSnapshot() {
-    const keys = ['x', 'y', 'nextGate', 'gateEntry', 'finished', 'inPlay', 'out', 'exitX', 'exitY'];
+    const keys = ['x', 'y', 'nextGate', 'gateEntry', 'reverseEntry', 'finished', 'inPlay', 'out', 'exitX', 'exitY'];
     this.snapshot = {
       balls: this.balls.map(b => Object.fromEntries(keys.map(k => [k, b[k]]))),
       scores: { ...this.scores },
@@ -419,7 +422,13 @@ GB.Game = class {
     }
     // スタートからの1打で第1ゲートを通れなかった球は、アウトボールではなくやり直し（下で処理）
     const entryFailed = this.phase === 'shot' && this.entering && me.nextGate === 0 && !me.finished;
-    if (entryFailed) { me.inPlay = false; me.stop(); }
+    if (entryFailed) {
+      // 第1ゲートを通れなかった球が動かした球は、打つ前の位置に戻す（得点も。公式ルール・ユーザー決定）
+      if (this.snapshot) this.restoreSnapshot();
+      this.justFinished = [];
+      me.inPlay = false;
+      me.stop();
+    }
     const outs = this.markOutBalls();
     // 止まったときのお知らせ（上がった球・アウトボールになった球）
     const finishedNote = this.justFinished.map(b => `${this.ballName(b)}は上がり！`).join('');
@@ -539,17 +548,23 @@ GB.Game = class {
     const s1 = (b.x - g.x) * g.dir.x + (b.y - g.y) * g.dir.y;
 
     if (b.gateEntry === b.nextGate && s1 < 0) b.gateEntry = null; // 前へ戻った
-    if (s0 < 0 && s1 >= 0) {
-      // ゲートラインを横切った地点が柱の間か
+    // 逆から入った球（出口側から中心がラインを越えた）は、球全体が入口側へ出るまで、
+    // 正しい向きに押し戻しても「入った」にしない（公式ルール・ユーザー決定）。出口側へ戻り切ったら取り消し
+    if (b.reverseEntry === b.nextGate && Math.abs(s1) >= b.radius) b.reverseEntry = null;
+    // ゲートラインを横切った地点が柱の間か
+    const between = () => {
       const t = s0 / (s0 - s1);
       const cx = b.prevX + (b.x - b.prevX) * t;
       const cy = b.prevY + (b.y - b.prevY) * t;
       const off = (cx - g.x) * g.lat.x + (cy - g.y) * g.lat.y;
-      if (Math.abs(off) <= GB.Config.gate.width / 2) b.gateEntry = b.nextGate;
-    }
+      return Math.abs(off) <= GB.Config.gate.width / 2;
+    };
+    if (s0 >= 0 && s1 < 0 && s1 > -b.radius && between()) b.reverseEntry = b.nextGate;
+    if (s0 < 0 && s1 >= 0 && b.reverseEntry !== b.nextGate && between()) b.gateEntry = b.nextGate;
     if (b.gateEntry !== b.nextGate || s1 < b.radius) return;
 
     b.gateEntry = null;
+    b.reverseEntry = null;
     b.nextGate++;
     // 継続打撃が付くのは、自分で打った自球が通過したときだけ（当てられた球・スパークされた球は点だけ）
     if (b === this.currentBall && this.phase === 'shot') this.gatePassed = true;

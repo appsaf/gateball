@@ -36,7 +36,8 @@ GB.BehindView = class {
     c.addEventListener('pointerdown', e => this.onDown(e));
     c.addEventListener('pointermove', e => this.onMove(e));
     c.addEventListener('pointerup', e => this.onUp(e));
-    c.addEventListener('pointercancel', () => this.cancel());
+    // 別の指の取り消しで、引いている途中の操作が消えないように、同じ指のときだけ取り消す
+    c.addEventListener('pointercancel', e => { if (this.drag && e.pointerId === this.drag.id) this.cancel(); });
   }
 
   pointerPos(e) {
@@ -66,7 +67,13 @@ GB.BehindView = class {
     if (!d || e.pointerId !== d.id) return;
     const p = this.pointerPos(e);
     if (d.mode === 'turn') {
-      // 右へドラッグすると右を向く
+      // 右へドラッグすると右を向く。少し触っただけで狙いがずれないよう、turnDeadPx 動くまでは回さず、
+      // 越えたらその位置から回し始める（急に向きが跳ばないように）
+      if (!d.turning) {
+        if (Math.abs(p.x - d.x) < GB.Config.shot.turnDeadPx) return;
+        d.turning = true;
+        d.x = p.x;
+      }
       this.userAng = d.startAng + (p.x - d.x) * GB.Config.shot.turnRadPerPx;
       this.cam.ang = this.userAng;
     } else {
@@ -87,13 +94,26 @@ GB.BehindView = class {
     d.last = { y: p.y, t };
     const cur = Math.max(0, p.y - d.y);
     d.history = (d.history || []).filter(h => t - h.t <= GB.Config.shot.pullLookbackMs);
+    d.history.push({ t, pull: cur, up });
+    if (up <= 0) d.risePull = cur; // 上へ動き始める前（下へ引いている・止まっている）の長さ
     if (d.locked && up < 0) d.locked = false;
     if (!d.locked && up >= GB.Config.shot.flickLockSpeed) {
       d.locked = true;
-      d.pull = Math.max(d.pull, ...d.history.map(h => h.pull));
+      d.pull = this.flickStartPull(d.history);
     }
     if (!d.locked) d.pull = cur;
-    d.history.push({ t, pull: cur });
+  }
+
+  /**
+   * はじき始めの引いた長さ：新しい方から、上向きの速さが下がっていく間（＝加速の途中）だけさかのぼり、
+   * 加速が始まった所（止まっていた所・ゆっくり戻していた所）の長さを使う。
+   * 一番深い所まで戻すと、少し戻して微調整してからすぐはじいたとき、表示より強く飛んでしまうため
+   */
+  flickStartPull(history) {
+    const tol = GB.Config.shot.flickAccelTol;
+    let i = history.length - 1;
+    while (i > 0 && history[i - 1].up < history[i].up - tol) i--;
+    return history[i].pull;
   }
 
   /** 引いた長さの割合（0〜1） */
@@ -114,7 +134,10 @@ GB.BehindView = class {
     if (!d || e.pointerId !== d.id) return;
     if (d.mode === 'shot') {
       this.addSample(this.pointerPos(e), e.timeStamp);
-      const f = this.flick();
+      let f = this.flick();
+      // 固定する速さに届かないゆっくりした押し上げでも、はじいたとみなすなら、押し上げた分だけ弱くならないよう、
+      // 上へ動き始めた所の長さにする
+      if (f && !d.locked && d.risePull > d.pull) { d.pull = d.risePull; f = this.flick(); }
       if (f && this.game.canShoot()) this.fire(f);
       // 引いたのに、はじかずに離した：打ち方を知らせる（main.js が大きく出す）
       else if (!f && this.pullRatio() >= GB.Config.shot.pullMin) {
