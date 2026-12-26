@@ -1090,7 +1090,7 @@ GB.BehindView = class {
     }
   }
 
-  /** 空と遠くの木立 */
+  /** 空と海（リゾート）：濃い青の空、遠くの島影、雲、地平線まで広がる海ときらめき */
   drawSky() {
     const ctx = this.ctx;
     const { W, H } = this;
@@ -1098,27 +1098,29 @@ GB.BehindView = class {
     const hy = H / 2 + this.yShift + this.baseShift - this.focal * (this.sp / this.cp);
     this.horizonY = hy;
     const sky = ctx.createLinearGradient(0, 0, 0, Math.max(hy, 1));
-    sky.addColorStop(0, '#9fd3f5');
-    sky.addColorStop(1, '#e8f4ee');
+    sky.addColorStop(0, '#3fa9ee');
+    sky.addColorStop(1, '#c4e9fb');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, Math.max(hy, 0) + 1);
 
-    // 遠くの木立：向きに合わせて形が流れるよう、見ている方角から高さを決める
-    const tree = (k, amp, base, color) => {
-      ctx.beginPath();
-      ctx.moveTo(0, hy);
-      for (let x = 0; x <= W; x += 4) {
-        const a = this.cam.ang + Math.atan((x - W / 2) / this.focal);
-        const h = base + amp * (Math.sin(a * k) * 0.6 + Math.sin(a * k * 2.7 + 1.3) * 0.4);
-        ctx.lineTo(x, hy - Math.max(h, 2));
+    // 遠くの島影：決まった方角にだけ、低くかすんだ山の形（向きを変えると流れる）
+    const angAt = x => this.cam.ang + Math.atan((x - W / 2) / this.focal);
+    const islands = [{ a: 0.7, w: 0.35, h: 14 }, { a: 2.6, w: 0.22, h: 9 }, { a: 4.4, w: 0.45, h: 18 }, { a: 5.6, w: 0.18, h: 7 }];
+    ctx.fillStyle = 'rgba(96,150,170,0.45)';
+    ctx.beginPath();
+    ctx.moveTo(0, hy);
+    for (let x = 0; x <= W; x += 3) {
+      let h = 0;
+      for (const isl of islands) {
+        const da = Math.atan2(Math.sin(angAt(x) - isl.a), Math.cos(angAt(x) - isl.a));
+        const t = 1 - (da / isl.w) ** 2;
+        if (t > 0) h = Math.max(h, isl.h * Math.sqrt(t) * (0.85 + 0.15 * Math.sin(da * 23)));
       }
-      ctx.lineTo(W, hy);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-    };
-    tree(5, 10, 16, '#b6d8b0');
-    tree(9, 6, 9, '#a3cc9d');
+      ctx.lineTo(x, hy - h * Math.min(1.4, this.focal / 400));
+    }
+    ctx.lineTo(W, hy);
+    ctx.closePath();
+    ctx.fill();
 
     // 雲：方角に固定して、向きを変えると流れる（ごくゆっくり動く）
     const halfW = Math.atan((W / 2) / this.focal) + 0.4;
@@ -1145,37 +1147,46 @@ GB.BehindView = class {
       }
     }
 
-    // 手前の木の並び：丸い木を方角ごとに並べる（明るい側を左上に）
-    const step = 0.06;
-    const k0 = Math.floor((this.cam.ang - halfW) / step), k1 = Math.ceil((this.cam.ang + halfW) / step);
-    for (let k = k0; k <= k1; k++) {
-      const x = along(k * step + rand(k) * step * 0.6);
-      if (x === null) continue;
-      const r = 8 + rand(k + 7) * 8;
-      ctx.fillStyle = '#6fae6a';
-      ctx.beginPath();
-      ctx.arc(x, hy - r * 0.8, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.18)';
-      ctx.beginPath();
-      ctx.arc(x - r * 0.3, hy - r * 1.05, r * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 場外の地面
-    ctx.fillStyle = '#cfdcc8';
+    // 海：地平線は濃い青、手前ほど明るいエメラルド（手前は砂浜が上に描かれる）
+    const sea = ctx.createLinearGradient(0, hy, 0, H);
+    sea.addColorStop(0, '#1b7fc4');
+    sea.addColorStop(0.25, '#2aa7d6');
+    sea.addColorStop(1, '#5fd0dc');
+    ctx.fillStyle = sea;
     ctx.fillRect(0, hy, W, H - hy);
+    // きらめき：方角に固定した短い白い線が、ゆっくり光ったり消えたりする
+    const hh = Math.max(0, Math.min(H - hy, H * 0.14));
+    const now = performance.now() / 1000;
+    const step = 0.03;
+    const k0 = Math.floor((this.cam.ang - halfW) / step), k1 = Math.ceil((this.cam.ang + halfW) / step);
+    ctx.lineCap = 'round';
+    for (let k = k0; k <= k1; k++) {
+      const x = along(k * step + rand(k) * step);
+      if (x === null) continue;
+      const depth = rand(k + 3) ** 1.6;                     // 地平線に近いほど多く・小さく
+      const y = hy + 2 + depth * hh;
+      const a = Math.max(0, Math.sin(now * (0.8 + rand(k + 5)) + k * 1.7));
+      if (a < 0.2) continue;
+      const len = 3 + depth * 9;
+      ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
+      ctx.lineWidth = 1 + depth * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - len / 2, y);
+      ctx.lineTo(x + len / 2, y);
+      ctx.stroke();
+    }
   }
 
   drawCourt() {
     const { width, height, outfield, lineWidth } = GB.Config.court;
     const o = outfield;
 
-    // コートの周りの土の縁（外側のふちは少し濃く）
-    const sand = 1.2;
-    this.fillRect(-o - sand, -o - sand, width + o + sand, height + o + sand, '#dcc89e');
-    this.groundRectLine(-o - sand, -o - sand, width + o + sand, height + o + sand, 0.12, 'rgba(160,125,70,0.35)');
-    this.groundRectLine(-o - 0.06, -o - 0.06, width + o + 0.06, height + o + 0.06, 0.12, 'rgba(120,95,50,0.25)'); // 芝との境目の影
+    // コートの周りの白い砂浜（その先は海）。波打ち際には白い泡の線と、浅瀬の明るい帯
+    const beach = GB.BehindView.BEACH;
+    this.fillRect(-o - beach - 1.2, -o - beach - 1.2, width + o + beach + 1.2, height + o + beach + 1.2, 'rgba(120,225,220,0.55)'); // 浅瀬
+    this.fillRect(-o - beach, -o - beach, width + o + beach, height + o + beach, '#f4e8c8');
+    this.groundRectLine(-o - beach, -o - beach, width + o + beach, height + o + beach, 0.18, 'rgba(255,255,255,0.9)'); // 泡
+    this.groundRectLine(-o - 0.06, -o - 0.06, width + o + 0.06, height + o + 0.06, 0.12, 'rgba(150,120,60,0.22)'); // 芝との境目の影
     this.fillRect(-o, -o, width + o, height + o, '#74c063'); // 外野
     this.fillRect(0, 0, width, height, '#58b14c');           // 内野
     // 芝刈りの帯：縦の帯（明るい・暗いを交互に）に、うすい横の帯を重ねて格子に見せる
@@ -1199,21 +1210,118 @@ GB.BehindView = class {
     const h = lineWidth / 2;
     this.groundRectLine(-h, -h, width + h, height + h, lineWidth, '#fff');
 
-    this.drawFence(o + 2.0);
+    this.drawHedge(o + 2.0);
+    this.drawPalms();
 
     // 遠くほど白くかすむ
     const ctx = this.ctx;
     const hy = this.horizonY;
     const hh = this.H * 0.12;
     const haze = ctx.createLinearGradient(0, hy, 0, hy + hh);
-    haze.addColorStop(0, 'rgba(232,244,238,0.75)');
-    haze.addColorStop(1, 'rgba(232,244,238,0)');
+    haze.addColorStop(0, 'rgba(196,233,251,0.7)'); // 空の地平線の色でかすませる
+    haze.addColorStop(1, 'rgba(196,233,251,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, hy, this.W, hh);
   }
 
-  /** コートを囲む低い白い柵（コートの線から m だけ外）：1m ごとの杭と2本の横木。遠いほどうすく */
-  drawFence(m) {
+  /**
+   * 砂浜のヤシの木の位置（毎回同じ）。コートの線から 4〜5.5m 外のぐるりに、だいたい 6m おき。
+   * { x, y, h（高さ m）, lx, ly（傾く向き）, lean（てっぺんのずれ m）, seed }
+   */
+  static palms() {
+    if (GB.BehindView.palmList) return GB.BehindView.palmList;
+    const { width: w, height: h, outfield: o } = GB.Config.court;
+    const rand = k => { const v = Math.sin(k * 78.233 + 1.7) * 43758.5453; return v - Math.floor(v); };
+    const m = o + 3.5;
+    const x1 = -m, y1 = -m, x2 = w + m, y2 = h + m;
+    const sides = [[x1, y1, x2, y1, 0, -1], [x2, y1, x2, y2, 1, 0], [x2, y2, x1, y2, 0, 1], [x1, y2, x1, y1, -1, 0]];
+    const list = [];
+    let k = 0;
+    for (const [ax, ay, bx, by, nx, ny] of sides) {
+      const len = Math.hypot(bx - ax, by - ay);
+      const n = Math.max(2, Math.round(len / 6));
+      for (let i = 0; i < n; i++, k++) {
+        const t = (i + 0.3 + rand(k) * 0.4) / n;
+        const out = rand(k + 50) * 1.5;                       // 外へ 0〜1.5m ずらす
+        const a = Math.atan2(ny, nx) + (rand(k + 90) - 0.5) * 1.6; // だいたい海の方へ傾く
+        list.push({
+          x: ax + (bx - ax) * t + nx * out, y: ay + (by - ay) * t + ny * out,
+          // 実物より低め（カメラが低いので、本物の高さだと葉が画面の上に切れる）
+          h: 2.2 + rand(k + 20) * 1.2, lx: Math.cos(a), ly: Math.sin(a), lean: 0.3 + rand(k + 30) * 0.6, seed: k,
+        });
+      }
+    }
+    return (GB.BehindView.palmList = list);
+  }
+
+  /** ヤシの木を遠い順に描く（幹は少し曲がって傾き、てっぺんから葉が垂れる）。遠いほどうすく */
+  drawPalms() {
+    const ctx = this.ctx;
+    const items = [];
+    for (const p of GB.BehindView.palms()) {
+      const base = this.project(p.x, p.y, 0);
+      if (base) items.push({ p, base });
+    }
+    items.sort((a, b) => b.base.d - a.base.d);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const { p, base } of items) {
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6, off = p.lean * t * t;
+        const q = this.project(p.x + p.lx * off, p.y + p.ly * off, p.h * t);
+        if (!q) break;
+        pts.push(q);
+      }
+      if (pts.length < 7) continue;
+      const k = this.focal / base.d; // 1m が何 px か
+      ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.35 - base.d / 45));
+      // 影（砂の上、斜め右下へ）
+      this.groundLine(p.x, p.y, p.x + 1.2, p.y + 0.9, 0.25, 'rgba(120,100,60,0.18)');
+      // 幹：根元は太く、上は細く。ところどころに節の線
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = i % 2 ? '#9c6f43' : '#b07f50';
+        ctx.lineWidth = Math.max(1.5, k * (0.3 - i * 0.025));
+        ctx.beginPath();
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+        ctx.stroke();
+      }
+      // 葉：てっぺんから放射状に、先が垂れる葉を7枚（濃い緑の上に明るい緑）
+      const top = pts[6];
+      const L = k * 2.1;
+      for (const [color, shrink] of [['#23803d', 1], ['#43b155', 0.78]]) {
+        ctx.fillStyle = color;
+        for (let j = 0; j < 7; j++) {
+          const a = Math.PI * (1.05 + (j / 6) * 0.9) + Math.sin(p.seed * 3 + j) * 0.12 + (j % 2 ? 0 : Math.PI); // 上半分と、垂れる下側
+          const len = L * shrink * (j % 2 ? 1 : 0.85);
+          const ex = top.x + Math.cos(a) * len, ey = top.y + Math.sin(a) * len * 0.55 + len * 0.35; // 先は下へ垂れる
+          const cx = top.x + Math.cos(a) * len * 0.55, cy = top.y + Math.sin(a) * len * 0.55 - len * 0.12;
+          const wdt = len * 0.16;
+          const nx = -Math.sin(a) * wdt, ny = Math.cos(a) * wdt;
+          ctx.beginPath();
+          ctx.moveTo(top.x, top.y);
+          ctx.quadraticCurveTo(cx + nx, cy + ny, ex, ey);
+          ctx.quadraticCurveTo(cx - nx, cy - ny, top.x, top.y);
+          ctx.fill();
+        }
+      }
+      // ヤシの実
+      ctx.fillStyle = '#6b4a26';
+      for (const dx of [-0.12, 0.1]) {
+        ctx.beginPath();
+        ctx.arc(top.x + dx * k, top.y + 0.1 * k, Math.max(1.5, k * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * コートを囲む低い花の植え込み（コートの線から m だけ外）：1m ごとに、緑の植え込みの面と丸い茂み、
+   * 赤・ピンク・黄色の花（ハイビスカス風）。遠い順に描き、遠いほどうすく
+   */
+  drawHedge(m) {
     const { width, height } = GB.Config.court;
     const ctx = this.ctx;
     const x1 = -m, y1 = -m, x2 = width + m, y2 = height + m;
@@ -1223,27 +1331,45 @@ GB.BehindView = class {
       for (let i = 0; i < n; i++) pts.push([ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n]);
     };
     side(x1, y1, x2, y1); side(x2, y1, x2, y2); side(x2, y2, x1, y2); side(x1, y2, x1, y1);
-    const hTop = 0.45, hMid = 0.22;
-    ctx.lineCap = 'round';
+    const hh = 0.18; // 低め（高いと近くから見たとき海が隠れる）
+    const flowers = ['#ff4f6d', '#ff8fb1', '#ffd23f', '#ff6a3d'];
+    const segs = [];
     for (let i = 0; i < pts.length; i++) {
       const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
-      const a0 = this.project(ax, ay, 0), aT = this.project(ax, ay, hTop);
-      const bT = this.project(bx, by, hTop), aM = this.project(ax, ay, hMid), bM = this.project(bx, by, hMid);
-      if (!a0 || !aT) continue;
-      const alpha = Math.max(0.25, Math.min(1, 1.2 - a0.d / 30));
-      ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
-      if (bT && bM) { // 横木
-        ctx.lineWidth = this.thick(0.05, a0.d, 1);
-        ctx.beginPath();
-        ctx.moveTo(aT.x, aT.y); ctx.lineTo(bT.x, bT.y);
-        ctx.moveTo(aM.x, aM.y); ctx.lineTo(bM.x, bM.y);
-        ctx.stroke();
-      }
-      ctx.lineWidth = this.thick(0.07, a0.d, 1.2); // 杭
-      ctx.beginPath();
-      ctx.moveTo(a0.x, a0.y); ctx.lineTo(aT.x, aT.y);
-      ctx.stroke();
+      const a0 = this.project(ax, ay, 0), b0 = this.project(bx, by, 0);
+      const aT = this.project(ax, ay, hh), bT = this.project(bx, by, hh);
+      if (!a0 || !b0 || !aT || !bT) continue;
+      segs.push({ i, ax, ay, bx, by, a0, b0, aT, bT, d: (a0.d + b0.d) / 2 });
     }
+    segs.sort((p, q) => q.d - p.d);
+    for (const s of segs) {
+      ctx.globalAlpha = Math.max(0.4, Math.min(1, 1.3 - s.d / 35));
+      // 植え込みの面（下は濃く）
+      ctx.fillStyle = '#2f7d34';
+      ctx.beginPath();
+      ctx.moveTo(s.a0.x, s.a0.y); ctx.lineTo(s.b0.x, s.b0.y); ctx.lineTo(s.bT.x, s.bT.y); ctx.lineTo(s.aT.x, s.aT.y);
+      ctx.closePath();
+      ctx.fill();
+      // 上の丸い茂みと花（1m に2つずつ）
+      for (const t of [0.25, 0.75]) {
+        const c = this.project(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, hh);
+        if (!c) continue;
+        const r = Math.max(1.5, (this.focal * 0.15) / c.d);
+        ctx.fillStyle = '#3f9e45';
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.arc(c.x - r * 0.3, c.y - r * 0.35, r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = flowers[(s.i * 2 + (t > 0.5 ? 1 : 0)) % flowers.length];
+        ctx.beginPath();
+        ctx.arc(c.x + r * 0.25, c.y - r * 0.2, Math.max(1, r * 0.32), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** 縦の棒や線の太さ：実際の太さを映した大きさ。ただし細くなりすぎない */
@@ -1615,6 +1741,9 @@ GB.BehindView = class {
     ctx.fillText(text, this.W / 2, y + 12);
   }
 };
+
+// リゾートの背景：外野の線から砂浜の波打ち際までの幅 (m)。その外は海。上からの地図（renderer.js）も同じ値を使う
+GB.BehindView.BEACH = 7;
 
 // 球ごとの人（打順 1〜6 の順）。ポロシャツの色はチームの色
 //   cut：short 短髪 / ponytail ポニーテール / thin 薄い（年配の男性）/ curly 巻き毛 / bob ボブ
