@@ -6,7 +6,7 @@
 
 - 「ねらえ！ゲートボール大作戦」：スマホのブラウザで遊ぶゲートボールの作戦ゲーム。
 - 技術構成：素の HTML / CSS / JavaScript。**ビルドなし**・npm の依存なし（`package.json` もない）。
-- 公開：GitHub Pages（https://afrawn3280.github.io/gateball/ ）。`main` の中身がそのまま公開される。
+- 公開：GitHub Pages（https://appsaf.github.io/gateball/ ）。`main` の中身がそのまま公開される。
 - PWA 対応：`manifest.webmanifest` と `sw.js`（Service Worker）でホーム画面追加・オフライン動作。
 - モジュールは ES modules ではなく、各ファイルがグローバルの `window.GB` に `GB.Game` などを生やす方式。
 

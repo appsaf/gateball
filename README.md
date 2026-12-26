@@ -2,7 +2,7 @@
 
 スマホで遊ぶ、ゲートボールの作戦ゲームです。ブラウザだけで動きます（HTML / CSS / JavaScript、ビルドなし）。
 
-**遊ぶ：https://afrawn3280.github.io/gateball/** （スマホのブラウザで開いてください）
+**遊ぶ：https://appsaf.github.io/gateball/** （スマホのブラウザで開いてください）
 
 ## 遊び方
 
