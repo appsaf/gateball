@@ -1003,7 +1003,7 @@ body {
   padding: 12px;
   overflow-y: auto;
   touch-action: pan-y;
-  background: linear-gradient(180deg, rgba(210, 232, 214, 0.92), rgba(120, 180, 130, 0.92));
+  background: rgba(19, 35, 91, 0.45);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -1015,13 +1015,17 @@ body {
   gap: 12px;
   width: min(440px, 100%);
   margin: auto;
-  padding: 20px 18px 18px;
-  border-radius: 22px;
+  padding: 18px 16px 16px;
+  border: 4px solid var(--navy);
+  border-radius: 24px;
   background: #fff;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 0 rgba(19, 35, 91, 0.35), 0 18px 36px rgba(0, 20, 60, 0.35);
+  color: var(--navy);
+  font-family: var(--pop-font);
 }
-.mn-icon { width: 64px; height: 64px; border-radius: 16px; align-self: center; }
-#mnTitle { text-align: center; font-size: 26px; font-weight: 900; color: var(--accent-dark); }
+/* タイトル画面と同じ Canva のロゴ */
+#mnTitle { line-height: 0; text-align: center; }
+.mn-logo { display: inline-block; width: min(250px, 72%); height: auto; }
 .mn-main {
   display: flex;
   flex-direction: column;
@@ -1030,58 +1034,68 @@ body {
   gap: 2px;
   min-height: 56px;
   padding: 8px 16px;
-  border: none;
-  border-radius: 16px;
-  background: var(--accent);
-  color: #fff;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(#ffd23f, #ffb300);
+  color: #5a2d00;
   font: inherit;
   cursor: pointer;
-  box-shadow: 0 4px 0 var(--accent-dark);
+  box-shadow: 0 0 0 3px var(--navy), 0 6px 0 3px #c47f00;
 }
-.mn-main strong { font-size: 18px; font-weight: 900; }
-.mn-main small { font-size: 12px; font-weight: 600; opacity: 0.9; }
-.mn-main:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--accent-dark); }
-.mn-main:disabled { background: #d5dbd7; color: #6f7a73; box-shadow: none; cursor: default; }
+.mn-main strong { font-size: 19px; font-weight: 900; letter-spacing: 0.04em; }
+.mn-main small { font-size: 12px; font-weight: 800; opacity: 0.85; }
+.mn-main:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 3px var(--navy), 0 2px 0 3px #c47f00; }
+.mn-main:disabled { border-color: #fff; background: #dde2ec; color: #7a84a0; box-shadow: 0 0 0 3px #b9c2d8; cursor: default; }
 .mn-cpu {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border-radius: 16px;
-  background: var(--accent-soft);
+  border-radius: 18px;
+  background: var(--navy-soft);
+  box-shadow: inset 0 0 0 3px var(--navy);
 }
-.mn-cpu h2 { font-size: 16px; font-weight: 900; color: var(--accent-dark); }
+.mn-cpu h2 { font-size: 16px; font-weight: 900; color: var(--navy); }
 .mn-row { display: flex; align-items: center; gap: 8px; }
-.mn-label { flex: none; width: 3.5em; font-size: 13px; font-weight: 800; color: var(--text-sub); }
+.mn-label { flex: none; width: 3em; font-size: 13px; font-weight: 900; color: var(--navy); }
 .mn-seg { display: flex; flex: 1; gap: 4px; flex-wrap: wrap; }
 .mn-seg button {
   flex: 1 1 0;
   min-width: 0;
   min-height: 40px;
   padding: 4px 6px;
-  border: 2px solid #cfd8d2;
-  border-radius: 12px;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
   background: #fff;
-  color: var(--text);
+  color: var(--navy);
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 900;
   white-space: nowrap;
   cursor: pointer;
 }
-.mn-seg button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
-.mn-seg button.red.on { border-color: var(--red); background: var(--red); }
-.mn-seg button.white.on { border-color: #3d4a55; background: #3d4a55; }
-.mn-levels button { font-size: 12px; padding: 4px 2px; }
+/* 選んだボタン：紺に黄色い字（赤チームは赤に白い字） */
+.mn-seg button.on { background: var(--navy); color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow); }
+.mn-seg button.red.on { background: var(--red); color: #fff; }
+/* 強さは5つ並ぶので、幅の狭いふつうの太字にして切れないように */
+.mn-levels button {
+  padding: 4px 0;
+  border-radius: 12px;
+  letter-spacing: -0.03em;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+}
 .mn-back {
   min-height: 44px;
-  border: 2px solid #cfd8d2;
-  border-radius: 14px;
+  border: 3px solid var(--navy);
+  border-radius: 999px;
   background: #fff;
-  color: var(--text-sub);
+  box-shadow: var(--pop-shadow);
+  color: var(--navy);
   font: inherit;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 900;
   cursor: pointer;
 }
 .mn-back[hidden] { display: none; }
@@ -1092,18 +1106,16 @@ body {
   padding: 0 14px;
   border: none;
   background: none;
-  color: var(--text-sub);
+  color: var(--navy);
   font: inherit;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   text-decoration: underline;
   cursor: pointer;
 }
-#mnTitle small {
-  display: block;
-  color: var(--warn);
-  font-size: 15px;
-  font-weight: 900;
+/* 横長で低い画面：ロゴを小さく */
+@media (max-height: 500px) {
+  .mn-logo { width: 170px; }
 }
 
 /* ===== メニューとボタンの動き ===== */
@@ -1118,7 +1130,12 @@ body {
 .mn-card > :nth-child(5) { animation-delay: 0.32s; }
 .mn-card > :nth-child(6) { animation-delay: 0.37s; }
 .mn-card > :nth-child(7) { animation-delay: 0.42s; }
-.mn-icon { animation: mn-item 0.35s ease-out 0.12s backwards, mn-wiggle 3s ease-in-out 1s infinite; }
+.mn-logo { animation: mn-logo-wiggle 3.5s ease-in-out 1s infinite; }
+@keyframes mn-logo-wiggle { /* 横に長いロゴなので、小さめにゆらす */
+  0%, 80%, 100% { rotate: 0deg; }
+  86% { rotate: -3deg; }
+  93% { rotate: 2deg; }
+}
 @keyframes mn-pop {
   0% { opacity: 0; transform: translateY(60px) scale(0.85); }
   60% { opacity: 1; transform: translateY(-6px) scale(1.02); }
@@ -1127,12 +1144,6 @@ body {
 @keyframes mn-item {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
-}
-@keyframes mn-wiggle {
-  0%, 80%, 100% { rotate: 0deg; }
-  85% { rotate: -8deg; }
-  90% { rotate: 8deg; }
-  95% { rotate: -4deg; }
 }
 /* どのボタンも、押すと少し縮んで戻る（scale は transform と別なので、元の押した動きと重なる） */
 button { transition: scale 0.12s ease-out; }
@@ -1204,7 +1215,7 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   70%, 100% { opacity: 0; transform: scale(0.3) rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mn-card, .mn-card > *, .mn-icon, .mn-seg button.pick, .mn-seg button.pick::after { animation: none; }
+  .mn-card, .mn-card > *, .mn-logo, .mn-seg button.pick, .mn-seg button.pick::after { animation: none; }
   button { transition: none; }
 }
 
