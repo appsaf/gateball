@@ -905,14 +905,57 @@ GB.BehindView = class {
     });
   }
 
-  /** 狙う向きの線（地面に点線）。スパーク中は相手球の置き位置も出す */
+  /**
+   * 今の向きにまっすぐ打つと当たってしまう「当てると反則」の球（なければ null）。
+   * この番ですでにスパークした球、アウトボールの打ち入れならほかの全部の球。
+   * 引いている間は転がる距離まで、引く前は狙いの所（短くても 6m）までを調べる
+   */
+  foulBallOnLine(game) {
+    if (game.phase === 'spark' || !this.cam) return null;
+    const me = game.currentBall;
+    const bad = game.reentering ? game.balls.filter(o => o !== me && o.active) : game.sparked.filter(o => o.active);
+    if (bad.length === 0) return null;
+    const fx = Math.cos(this.cam.ang), fy = Math.sin(this.cam.ang);
+    const pull = this.pullRatio();
+    const p = this.aimPoint(game);
+    const len = pull > 0
+      ? GB.BehindView.distanceFor(pull, 0, this.currentLevel().maxDist) + me.radius
+      : Math.max(6, Math.hypot(p.x - me.x, p.y - me.y));
+    let hit = null, best = Infinity;
+    for (const o of bad) {
+      const dx = o.x - me.x, dy = o.y - me.y;
+      const along = dx * fx + dy * fy;
+      const side = Math.abs(dx * fy - dy * fx);
+      if (along > 0 && along < len + o.radius && side < me.radius + o.radius && along < best) { hit = o; best = along; }
+    }
+    return hit;
+  }
+
+  /** 狙う向きの線（地面に点線）。スパーク中は相手球の置き位置も出す。当てると反則の球が線の上にあれば赤くする */
   drawAim(game) {
     const me = game.currentBall;
     const fx = Math.cos(this.cam.ang), fy = Math.sin(this.cam.ang);
-    const color = 'rgba(255,255,255,0.75)';
+    const foul = this.foulBallOnLine(game);
+    const color = foul ? 'rgba(229,57,53,0.9)' : 'rgba(255,255,255,0.75)';
     for (let s = 0.15; s < 6; s += 0.4) {
       const e = Math.min(s + 0.22, 6);
       this.groundLine(me.x + fx * s, me.y + fy * s, me.x + fx * e, me.y + fy * e, 0.025, color);
+    }
+    const fc = foul && this.project(foul.x, foul.y, foul.radius);
+    if (fc) { // 当たってしまう球に赤い輪（広がりながら薄くなる輪と、太い輪）
+      const ctx = this.ctx;
+      const sr = Math.max(4, (this.focal * foul.radius) / fc.d);
+      const t = (performance.now() % 900) / 900;
+      ctx.strokeStyle = `rgba(229,57,53,${0.9 * (1 - t)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(fc.x, fc.y, sr + 5 + t * 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(229,57,53,0.95)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(fc.x, fc.y, sr + 4, 0, Math.PI * 2);
+      ctx.stroke();
     }
     this.drawReach(game);
 
@@ -1482,6 +1525,25 @@ GB.BehindView = class {
   /** 下の操作の案内 */
   drawHint(game) {
     const ctx = this.ctx;
+    const foul = !this.placing && this.foulBallOnLine(game);
+    if (foul) { // 当てると反則の球が線の上にあるときは、案内の代わりに赤い注意を出す
+      const warn = `⚠ ${game.ballName(foul)}に当たると反則（アウト）`;
+      ctx.font = `800 13px ${GB.Renderer.FONT}`;
+      const w = ctx.measureText(warn).width + 24;
+      const x = this.W / 2 - w / 2, y = this.H - 36;
+      ctx.fillStyle = '#e53935';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, 26, 13);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(warn, this.W / 2, y + 13);
+      return;
+    }
     const text = this.placing
       ? '◀ ▶ で置き場所を動かして「ここに置く」'
       : this.drag && this.drag.mode === 'shot'
