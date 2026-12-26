@@ -603,9 +603,9 @@ GB.BehindView = class {
     this.ballScreen = this.project(me.x, me.y, me.radius);
     const ready = this.active && game.canShoot() && !this.swing;
     const aiming = ready && !this.placing && this.arrived(game);
-    if (ready && !this.placing) this.drawAimMarker(game);
     if (aiming || (ready && this.placing)) this.drawAim(game);
     if (!game.winner) this.drawCharacter(game);
+    if (ready && !this.placing) this.drawAimMarker(game); // 狙いの札はキャラに隠れないよう、キャラより後に描く
     if (this.cpu) return; // CPU の番：ゲージ・矢印・操作の案内は出さない（狙いの線だけ見せる）
     if (aiming && !this.picking) this.drawPowerGauge();
     if (aiming && !this.picking) this.drawOffscreenArrow(game);
@@ -1454,10 +1454,26 @@ GB.BehindView = class {
       y = Math.min(Math.max(y, 0), height);
     }
     const t = (performance.now() % 1400) / 1400;
-    this.groundCircle(x, y, 0.16 + t * 0.08, `rgba(255,225,77,${0.75 * (1 - t)})`);
-    this.groundCircle(x, y, 0.12, 'rgba(255,225,77,0.45)');
+    const bc = a.kind === 'ball' && this.project(x, y, a.ball.radius);
+    if (bc) {
+      // 狙う球：地面を塗ると球に重なって見えなくなるので、球のまわりに黄色い輪（広がる輪と太い輪）
+      const ctx = this.ctx;
+      const sr = Math.max(4, (this.focal * a.ball.radius) / bc.d);
+      ctx.strokeStyle = `rgba(255,214,51,${0.9 * (1 - t)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(bc.x, bc.y, sr + 5 + t * 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,214,51,0.95)';
+      ctx.beginPath();
+      ctx.arc(bc.x, bc.y, sr + 4, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      this.groundCircle(x, y, 0.16 + t * 0.08, `rgba(255,225,77,${0.75 * (1 - t)})`);
+      this.groundCircle(x, y, 0.12, 'rgba(255,225,77,0.45)');
+    }
 
-    const lp = this.project(x, y, 0.32);
+    const lp = this.project(x, y, a.kind === 'ball' ? 0.4 : 0.32); // 球のときは少し高く（球に札がかからないように）
     if (!lp) return;
     const ctx = this.ctx;
     const fs = Math.round(Math.min(18, Math.max(12, this.focal * 0.1 / lp.d)));

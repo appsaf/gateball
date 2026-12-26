@@ -564,11 +564,20 @@ body {
 .aim-corner.c4 { left: -8px; bottom: -8px; }  /* 第4：左下 */
 
 /* 選んだ狙いの札（画面の上の中央。押すと選び直す） */
+/* 狙いの札・CPU の札：左上のミニマップにかからないよう、ミニマップの右から右端までの間の真ん中に置く */
+#aimTag, #cpuThink {
+  left: calc(min(30%, 200px) + 18px);
+  right: 10px;
+  width: fit-content;
+  max-width: calc(100% - min(30%, 200px) - 28px);
+  margin: 0 auto;
+  transform: none;
+}
 #aimTag {
   position: absolute;
   top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  overflow: hidden;
+  text-overflow: ellipsis; /* 長い名前（「赤3を第3ゲートの前へ」など）は省く */
   min-height: 40px;
   padding: 7px 16px;
   border: 2.5px solid var(--navy);
@@ -583,14 +592,12 @@ body {
   box-shadow: var(--pop-shadow);
   white-space: nowrap;
 }
-#aimTag:active { transform: translateX(-50%) scale(0.95); }
+#aimTag:active { transform: scale(0.95); }
 
 /* CPU の番の札（狙いの札と同じ場所。CPU の番は狙いの札を出さない）。押せない */
 #cpuThink {
   position: absolute;
   top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
