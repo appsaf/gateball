@@ -53,6 +53,8 @@
     <canvas id="court"></canvas>
     <!-- 左上のミニマップ（押すと大きな地図）と、球が転がる間の見え方の切り替え -->
     <canvas id="minimap" title="地図を開く"></canvas>
+    <!-- 時間の上限がある試合：残り時間と、打つまでの持ち時間（ミニマップの下） -->
+    <div id="clock" hidden aria-live="off"><span id="clockMatch"></span><span id="clockShot"></span></div>
     <button id="rollBtn" type="button" hidden>上から見る</button>
     <!-- 大きな知らせ（タッチ！・ゲート通過！・アウトボール！など）。main.js が出す -->
     <div id="announce" aria-live="polite"></div>
@@ -89,6 +91,11 @@
       <div class="mn-row mn-size">
         <span class="mn-label">球の数<small>1チーム</small></span>
         <div class="mn-seg mn-levels" id="mnSize" role="group" aria-label="1チームの球の数"></div>
+      </div>
+      <!-- 試合時間の上限（なし・5〜30分）。時間切れは後攻の番まで打って点数で勝負。上限があると打つまで15秒 -->
+      <div class="mn-row mn-size">
+        <span class="mn-label">時間</span>
+        <div class="mn-seg mn-levels" id="mnTime" role="group" aria-label="試合時間の上限"></div>
       </div>
       <button class="mn-main" id="mnPvp" type="button">
         <strong>1台で2人</strong><small>番ごとにスマホを渡して対戦</small>
