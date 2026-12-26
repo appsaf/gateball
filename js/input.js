@@ -105,7 +105,7 @@ GB.Input = class {
     const dx = p.x - bs.x, dy = p.y - bs.y;
     const len = Math.hypot(dx, dy);
     this.game.aim = null;
-    if (len < 1) return;
+    if (len < GB.Config.shot.topMinDragPx) return;
     const { maxDrag, maxDragPx } = GB.Config.shot;
     const worldLen = (Math.min(len, maxDragPx) / maxDragPx) * maxDrag;
     const wdx = (dx / len) * worldLen, wdy = (dy / len) * worldLen;

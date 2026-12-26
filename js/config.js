@@ -25,6 +25,8 @@ GB.Config = {
   shot: {
     maxDrag: 4,        // game.shoot に渡す引っ張りベクトルの最大長 (m)
     maxSpeed: 12,      // 最大初速 (m/s)
+    minDrag: 0.02,     // game.shoot / spark はこれより短い引っ張りベクトルでは打たない (m)。約1mm 転がる強さ。後ろからの一番弱い打撃（約2cm）より小さく
+    topMinDragPx: 4,   // 上からの画面で、これより短く引いただけなら打たない (px)。指が少し触れただけで打たないように
     // 操作感はズーム倍率に関係なく一定にするため画面px基準
     grabRadiusPx: 40,  // ボールをつかめる範囲 (px)
     maxDragPx: 160,    // この長さ引っ張ると最大の強さ (px)

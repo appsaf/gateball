@@ -221,7 +221,7 @@ GB.Game = class {
   spark(dx, dy) {
     if (!this.canShoot() || !this.sparkTarget) return false;
     const len = Math.hypot(dx, dy);
-    if (len < 0.1) return false;
+    if (len < GB.Config.shot.minDrag) return false;
     const { maxDrag, maxSpeed } = GB.Config.shot;
     const speed = (Math.min(len, maxDrag) / maxDrag) * maxSpeed;
 
@@ -252,7 +252,7 @@ GB.Game = class {
     if (!this.canShoot() || this.phase === 'spark') return false;
     const { maxDrag, maxSpeed } = GB.Config.shot;
     const len = Math.hypot(dx, dy);
-    if (len < 0.1) return false;
+    if (len < GB.Config.shot.minDrag) return false;
 
     const power = Math.min(len, maxDrag) / maxDrag; // 0〜1
     const speed = power * maxSpeed;
