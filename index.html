@@ -81,6 +81,10 @@
   <div id="menu" hidden>
     <div class="mn-card" role="dialog" aria-labelledby="mnTitle">
       <h1 id="mnTitle"><img class="mn-logo" src="img/title-logo.png" alt="ねらえ！ゲートボール大作戦" width="900" height="545"></h1>
+      <!-- 前に途中でやめた試合があるときだけ出す（番の始まりから続ける） -->
+      <button class="mn-main mn-resume" id="mnResume" type="button" hidden>
+        <strong>続きから</strong><small id="mnResumeInfo"></small>
+      </button>
       <!-- 1チームの球の数（1台で2人・CPU と対戦の両方で使う。覚えておく） -->
       <div class="mn-row mn-size">
         <span class="mn-label">球の数</span>

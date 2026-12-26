@@ -772,7 +772,46 @@
       wipeTimer = setTimeout(() => { wipeEl.hidden = true; }, 400);
     }, 300);
   };
+  // 「続きから」：番が始まるたびに（1打目より後）試合を端末に保存し、勝敗がついたら消す。
+  // 保存は番の始まりの状態なので、続きはその球の番の頭から
+  const SAVE_KEY = 'gb.save';
+  const loadSave = () => {
+    try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && d.match && d.game ? d : null; } catch { return null; }
+  };
+  game.on('turn', () => {
+    if (!match || game.winner || game.startedAt === null) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ match, game: game.serialize() })); } catch { /* 保存できない端末 */ }
+  });
+  game.on('win', () => localStorage.removeItem(SAVE_KEY));
+  const mnResume = document.getElementById('mnResume');
+  const mnResumeInfo = document.getElementById('mnResumeInfo');
+  mnResume.addEventListener('click', () => {
+    const d = loadSave();
+    if (!d) { refreshMenu(); return; }
+    wipe(() => {
+      clearAnnounce();
+      closeHandoff();
+      behind.abort();
+      cpuJob = null;
+      match = d.match;
+      if (!game.restore(d.game)) { localStorage.removeItem(SAVE_KEY); match = null; game.reset(); refreshMenu(); return; }
+      clearTimeout(winTimer);
+      closeScoreboard();
+      closeResult();
+      setMode('play');
+      menuEl.hidden = true;
+      statusEl.textContent = turnMessage();
+    });
+  });
   function refreshMenu() {
+    // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ
+    const save = !(match && !game.winner) && loadSave();
+    mnResume.hidden = !save;
+    if (save) {
+      const g = save.game, m = save.match;
+      const who = m.kind === 'cpu' ? `CPU（${(cpuLevels[m.level] || cpuLevels[0]).name}）と` : '1台で2人・';
+      mnResumeInfo.textContent = `${who}1チーム${g.teamSize}個・赤${g.scores.red}−${g.scores.white}白`;
+    }
     teamBtns.forEach(b => b.classList.toggle('on', b.dataset.team === menuPref.human));
     lvBtns.forEach((b, i) => b.classList.toggle('on', i === menuPref.level));
     sizeBtns.forEach((b, i) => b.classList.toggle('on', i + GB.Config.team.min === menuPref.size));
