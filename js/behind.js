@@ -1090,7 +1090,7 @@ GB.BehindView = class {
     }
   }
 
-  /** 空と遠くの木立 */
+  /** 空と海（リゾート）：濃い青の空、遠くの島影、雲、地平線まで広がる海ときらめき */
   drawSky() {
     const ctx = this.ctx;
     const { W, H } = this;
@@ -1098,27 +1098,29 @@ GB.BehindView = class {
     const hy = H / 2 + this.yShift + this.baseShift - this.focal * (this.sp / this.cp);
     this.horizonY = hy;
     const sky = ctx.createLinearGradient(0, 0, 0, Math.max(hy, 1));
-    sky.addColorStop(0, '#9fd3f5');
-    sky.addColorStop(1, '#e8f4ee');
+    sky.addColorStop(0, '#3fa9ee');
+    sky.addColorStop(1, '#c4e9fb');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, Math.max(hy, 0) + 1);
 
-    // 遠くの木立：向きに合わせて形が流れるよう、見ている方角から高さを決める
-    const tree = (k, amp, base, color) => {
-      ctx.beginPath();
-      ctx.moveTo(0, hy);
-      for (let x = 0; x <= W; x += 4) {
-        const a = this.cam.ang + Math.atan((x - W / 2) / this.focal);
-        const h = base + amp * (Math.sin(a * k) * 0.6 + Math.sin(a * k * 2.7 + 1.3) * 0.4);
-        ctx.lineTo(x, hy - Math.max(h, 2));
+    // 遠くの島影：決まった方角にだけ、低くかすんだ山の形（向きを変えると流れる）
+    const angAt = x => this.cam.ang + Math.atan((x - W / 2) / this.focal);
+    const islands = [{ a: 0.7, w: 0.35, h: 14 }, { a: 2.6, w: 0.22, h: 9 }, { a: 4.4, w: 0.45, h: 18 }, { a: 5.6, w: 0.18, h: 7 }];
+    ctx.fillStyle = 'rgba(96,150,170,0.45)';
+    ctx.beginPath();
+    ctx.moveTo(0, hy);
+    for (let x = 0; x <= W; x += 3) {
+      let h = 0;
+      for (const isl of islands) {
+        const da = Math.atan2(Math.sin(angAt(x) - isl.a), Math.cos(angAt(x) - isl.a));
+        const t = 1 - (da / isl.w) ** 2;
+        if (t > 0) h = Math.max(h, isl.h * Math.sqrt(t) * (0.85 + 0.15 * Math.sin(da * 23)));
       }
-      ctx.lineTo(W, hy);
-      ctx.closePath();
-      ctx.fillStyle = color;
-      ctx.fill();
-    };
-    tree(5, 10, 16, '#b6d8b0');
-    tree(9, 6, 9, '#a3cc9d');
+      ctx.lineTo(x, hy - h * Math.min(1.4, this.focal / 400));
+    }
+    ctx.lineTo(W, hy);
+    ctx.closePath();
+    ctx.fill();
 
     // 雲：方角に固定して、向きを変えると流れる（ごくゆっくり動く）
     const halfW = Math.atan((W / 2) / this.focal) + 0.4;
@@ -1145,37 +1147,46 @@ GB.BehindView = class {
       }
     }
 
-    // 手前の木の並び：丸い木を方角ごとに並べる（明るい側を左上に）
-    const step = 0.06;
-    const k0 = Math.floor((this.cam.ang - halfW) / step), k1 = Math.ceil((this.cam.ang + halfW) / step);
-    for (let k = k0; k <= k1; k++) {
-      const x = along(k * step + rand(k) * step * 0.6);
-      if (x === null) continue;
-      const r = 8 + rand(k + 7) * 8;
-      ctx.fillStyle = '#6fae6a';
-      ctx.beginPath();
-      ctx.arc(x, hy - r * 0.8, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.18)';
-      ctx.beginPath();
-      ctx.arc(x - r * 0.3, hy - r * 1.05, r * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 場外の地面
-    ctx.fillStyle = '#cfdcc8';
+    // 海：地平線は濃い青、手前ほど明るいエメラルド（手前は砂浜が上に描かれる）
+    const sea = ctx.createLinearGradient(0, hy, 0, H);
+    sea.addColorStop(0, '#1b7fc4');
+    sea.addColorStop(0.25, '#2aa7d6');
+    sea.addColorStop(1, '#5fd0dc');
+    ctx.fillStyle = sea;
     ctx.fillRect(0, hy, W, H - hy);
+    // きらめき：方角に固定した短い白い線が、ゆっくり光ったり消えたりする
+    const hh = Math.max(0, Math.min(H - hy, H * 0.14));
+    const now = performance.now() / 1000;
+    const step = 0.03;
+    const k0 = Math.floor((this.cam.ang - halfW) / step), k1 = Math.ceil((this.cam.ang + halfW) / step);
+    ctx.lineCap = 'round';
+    for (let k = k0; k <= k1; k++) {
+      const x = along(k * step + rand(k) * step);
+      if (x === null) continue;
+      const depth = rand(k + 3) ** 1.6;                     // 地平線に近いほど多く・小さく
+      const y = hy + 2 + depth * hh;
+      const a = Math.max(0, Math.sin(now * (0.8 + rand(k + 5)) + k * 1.7));
+      if (a < 0.2) continue;
+      const len = 3 + depth * 9;
+      ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
+      ctx.lineWidth = 1 + depth * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - len / 2, y);
+      ctx.lineTo(x + len / 2, y);
+      ctx.stroke();
+    }
   }
 
   drawCourt() {
     const { width, height, outfield, lineWidth } = GB.Config.court;
     const o = outfield;
 
-    // コートの周りの土の縁（外側のふちは少し濃く）
-    const sand = 1.2;
-    this.fillRect(-o - sand, -o - sand, width + o + sand, height + o + sand, '#dcc89e');
-    this.groundRectLine(-o - sand, -o - sand, width + o + sand, height + o + sand, 0.12, 'rgba(160,125,70,0.35)');
-    this.groundRectLine(-o - 0.06, -o - 0.06, width + o + 0.06, height + o + 0.06, 0.12, 'rgba(120,95,50,0.25)'); // 芝との境目の影
+    // コートの周りの白い砂浜（その先は海）。波打ち際には白い泡の線と、浅瀬の明るい帯
+    const beach = GB.BehindView.BEACH;
+    this.fillRect(-o - beach - 1.2, -o - beach - 1.2, width + o + beach + 1.2, height + o + beach + 1.2, 'rgba(120,225,220,0.55)'); // 浅瀬
+    this.fillRect(-o - beach, -o - beach, width + o + beach, height + o + beach, '#f4e8c8');
+    this.groundRectLine(-o - beach, -o - beach, width + o + beach, height + o + beach, 0.18, 'rgba(255,255,255,0.9)'); // 泡
+    this.groundRectLine(-o - 0.06, -o - 0.06, width + o + 0.06, height + o + 0.06, 0.12, 'rgba(150,120,60,0.22)'); // 芝との境目の影
     this.fillRect(-o, -o, width + o, height + o, '#74c063'); // 外野
     this.fillRect(0, 0, width, height, '#58b14c');           // 内野
     // 芝刈りの帯：縦の帯（明るい・暗いを交互に）に、うすい横の帯を重ねて格子に見せる
@@ -1206,8 +1217,8 @@ GB.BehindView = class {
     const hy = this.horizonY;
     const hh = this.H * 0.12;
     const haze = ctx.createLinearGradient(0, hy, 0, hy + hh);
-    haze.addColorStop(0, 'rgba(232,244,238,0.75)');
-    haze.addColorStop(1, 'rgba(232,244,238,0)');
+    haze.addColorStop(0, 'rgba(196,233,251,0.7)'); // 空の地平線の色でかすませる
+    haze.addColorStop(1, 'rgba(196,233,251,0)');
     ctx.fillStyle = haze;
     ctx.fillRect(0, hy, this.W, hh);
   }
@@ -1615,6 +1626,9 @@ GB.BehindView = class {
     ctx.fillText(text, this.W / 2, y + 12);
   }
 };
+
+// リゾートの背景：外野の線から砂浜の波打ち際までの幅 (m)。その外は海。上からの地図（renderer.js）も同じ値を使う
+GB.BehindView.BEACH = 7;
 
 // 球ごとの人（打順 1〜6 の順）。ポロシャツの色はチームの色
 //   cut：short 短髪 / ponytail ポニーテール / thin 薄い（年配の男性）/ curly 巻き毛 / bob ボブ
