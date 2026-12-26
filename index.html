@@ -72,6 +72,16 @@
       <button id="winScoreBtn" type="button">結果</button>
       <button id="againBtn" type="button">もう一度</button>
     </div>
+    <!-- 練習中のカード：お題（または「自由に打つ」）と、やり直し・次へ・おわる -->
+    <div id="practiceCard" hidden>
+      <div class="pc-text"><strong id="pcTitle"></strong><small id="pcHint"></small></div>
+      <div class="pc-btns">
+        <button id="pcRetry" type="button">やり直し</button>
+        <button id="pcStart" type="button" hidden>スタートへ</button>
+        <button id="pcNext" type="button" hidden>次のお題へ</button>
+        <button id="pcEnd" type="button">おわる</button>
+      </div>
+    </div>
     <div id="placeBar" hidden>
       <button id="placeLeft" type="button" aria-label="左へ">◀</button>
       <button id="placeOk" type="button">ここに置く</button>
@@ -115,12 +125,14 @@
         </div>
         <button class="mn-main" id="mnCpu" type="button"><strong>CPU と対戦をはじめる</strong></button>
       </section>
-      <button class="mn-main" type="button" disabled>
-        <strong>通信対戦</strong><small>準備中</small>
-      </button>
+      <!-- れんしゅう：お題（6問を順に）と、自由に打つ -->
+      <div class="mn-practice">
+        <button class="mn-sub" id="mnMission" type="button"><strong>れんしゅう</strong><small id="mnMissionInfo">お題 0/6</small></button>
+        <button class="mn-sub" id="mnFree" type="button"><strong>れんしゅう</strong><small>自由に打つ</small></button>
+      </div>
       <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
       <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
-      <p class="credit mn-credit">BGM:MusMus</p>
+      <p class="credit mn-credit">通信対戦は準備中　BGM:MusMus</p>
     </div>
   </div>
 
