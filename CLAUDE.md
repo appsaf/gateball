@@ -34,7 +34,6 @@ npx --yes serve . -l 5173
 - `js/main.js` エントリポイント。各モジュールを組み立ててゲームループを回す（メニュー・HUD・お知らせ・スコアボード）
 - `sw.js` オフライン用の Service Worker（ネット優先、だめなら保存分）
 - `manifest.webmanifest` PWA の設定
-- `fonts/` 得点板の数字フォント DSEG（SIL OFL 1.1、`fonts/DSEG-LICENSE.txt`）
 - `img/` タイトル画面やキャラの画像、`icons/` アプリアイコン
 
 ## 変更時の確認方法
