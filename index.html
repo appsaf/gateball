@@ -31,8 +31,16 @@
       </ul>
       <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
       <label class="help-option"><input type="checkbox" id="handoffToggle" checked> 番が変わったら「渡してね」画面を出す</label>
+      <!-- 音の切り替え（覚えておく）。上の 🔊 ボタンは全部まとめて消す -->
+      <div class="help-sound">
+        <label class="help-option"><input type="checkbox" id="bgmToggle" checked> BGM</label>
+        <label class="help-option"><input type="checkbox" id="seToggle" checked> 効果音</label>
+        <label class="help-option"><input type="checkbox" id="vibeToggle" checked> 振動</label>
+      </div>
+      <p class="credit">BGM:MusMus「そしてぼくらは駆け出した」 <a href="https://musmus.main.jp" target="_blank" rel="noopener">https://musmus.main.jp</a></p>
     </div>
-    <span id="target">次: 第1ゲート</span>
+    <button id="soundBtn" type="button" aria-label="音を消す" aria-pressed="false">🔊</button>
+    <span id="target">第1ゲート</span>
     <span id="score" role="button" tabindex="0" title="スコアボードを開く">得点: 0</span>
     <span id="shots">打数: 0</span>
     <button id="viewBtn" type="button">マップ</button>
@@ -96,6 +104,7 @@
       </button>
       <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
       <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
+      <p class="credit mn-credit">BGM:MusMus</p>
     </div>
   </div>
 
@@ -189,6 +198,7 @@
   <script src="js/cpu.js"></script>
   <script src="js/input.js"></script>
   <script src="js/effects.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/main.js"></script>
   <!-- オフラインでも遊べるようにする（Service Worker。https か localhost のときだけ動く） -->
   <script>

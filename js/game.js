@@ -245,7 +245,7 @@ GB.Game = class {
     }
     target.vx = (-dx / len) * speed;
     target.vy = (-dy / len) * speed;
-    this.emit('spark', { ball: me, target });
+    this.emit('spark', { ball: me, target, power: speed / GB.Config.shot.maxSpeed });
     this.emit('change');
     return true;
   }
@@ -268,6 +268,7 @@ GB.Game = class {
     this.touched = [];
     this.gatePassed = false;
     this.phase = 'shot'; // 継続打撃も、打った後は通常の打撃と同じ扱い
+    this.emit('shot', { ball: this.currentBall, power });
     this.emit('change');
     return true;
   }

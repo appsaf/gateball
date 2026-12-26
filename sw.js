@@ -3,7 +3,7 @@
 // つながらないときだけ、保存しておいたファイルで動かす（オフラインでも遊べる）。
 // ファイルを増やしたら PRECACHE に足し、作りを大きく変えたら CACHE の番号を上げる。
 
-const CACHE = 'gateball-v2';
+const CACHE = 'gateball-v3';
 
 const PRECACHE = [
   './',
@@ -18,6 +18,8 @@ const PRECACHE = [
   'js/cpu.js',
   'js/input.js',
   'js/effects.js',
+  'js/sound.js',
+  'audio/bgm.ogg',
   'js/main.js',
   'img/title-bg-portrait.jpg',
   'img/title-bg-landscape.jpg',
@@ -64,7 +66,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.ok) {
+        // 音の一部だけの返事（206、曲を少しずつ読むとき）は保存できないので、そのまま返す
+        if (res && res.ok && res.status !== 206) {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put(req, copy));
         }
