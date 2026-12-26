@@ -1708,3 +1708,11 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   .sb-total .sb-num { font-size: 30px; }
   .sb-info .sb-num { font-size: 16px; }
 }
+
+/* 幅 360px 前後のスマホ：得点を「…」で切らない・打順の札を1段に収める（すき間とボタンの余白を少し詰める） */
+@media (max-width: 370px) {
+  #hud { column-gap: 3px; }
+  #hud button { padding: 0 6px; }
+  #score { flex: none; }
+  #order { gap: 3px; padding: 4px 5px; }
+}
