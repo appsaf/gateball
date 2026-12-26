@@ -204,6 +204,9 @@ GB.BehindView = class {
   fire({ pull, bonus, err }) {
     // 距離と強さの段階も残す（段階が変わると同じ線の位置でも距離が違うので、ゲージで薄くする）
     this.lastShot = { pull, bonus, err, level: this.level, dist: GB.BehindView.distanceFor(pull, bonus, this.currentLevel().maxDist) };
+    // ゲートそのものを狙って打ったか（逆から通ったときに知らせるかどうか。回り込むためにわざと逆から抜けるときは出さない）
+    const ap = this.aimPoint(this.game);
+    this.firedAtGate = !this.aim && !!ap.dir && !ap.around && this.game.phase !== 'spark';
     const power = GB.BehindView.powerForDistance(GB.BehindView.distanceFor(pull, bonus, this.currentLevel().maxDist));
     this.swing = { t: 0, power, wind: pull, ang: this.cam.ang + err, fired: false };
   }
@@ -211,6 +214,7 @@ GB.BehindView = class {
   /** CPU が打つ：決めた強さ・向きでキャラが振り、振り下ろした瞬間に打つ（振りかぶりの大きさは強さに合わせる） */
   cpuFire(power, ang) {
     this.lastShot = null;
+    this.firedAtGate = false;
     this.swing = { t: 0, power, wind: Math.min(1, 0.25 + power), ang, fired: false };
   }
 
@@ -244,11 +248,29 @@ GB.BehindView = class {
     return -Math.min((s.t - downTime) / followTime, 1) * 0.6;
   }
 
-  /** 今の球の、次の目標の位置（ゲートの中心かポール） */
-  targetOf(game, b) {
+  /**
+   * 球 b の次の目標 { x, y, dir, label, note, around }。from（打つ所。ふだんは b の位置）から見て：
+   *   ゲートの中で止まっている → ゲートの向こう側（抜ける）
+   *   ゲートの裏側・斜めすぎる（gate.aimMaxAngleDeg より横）→ ゲートの手前の正面（CPU と同じ cpu.approachBack）へ寄せる
+   *   ほか → ゲートの中心。ゲートを全部通ったらポール
+   */
+  targetOf(game, b, from = b) {
+    const label = game.nextTargetLabel(b);
     const g = game.gates[b.nextGate];
-    if (g && !b.finished) return { x: g.x, y: g.y, dir: g.dir };
-    return { x: game.pole.x, y: game.pole.y, dir: null };
+    if (!g || b.finished) return { x: game.pole.x, y: game.pole.y, dir: null, label, note: '', around: false };
+    if (from === b && b.gateEntry === b.nextGate) {
+      return { x: g.x + g.dir.x * 0.5, y: g.y + g.dir.y * 0.5, dir: g.dir, label: `${label}を抜ける`, note: 'ゲートの中', around: false };
+    }
+    const vx = from.x - g.x, vy = from.y - g.y;
+    const along = vx * g.dir.x + vy * g.dir.y;           // 負 = 入口側
+    const side = Math.abs(vx * g.lat.x + vy * g.lat.y);   // ゲートの正面からの横のずれ
+    const max = Math.tan((GB.Config.gate.aimMaxAngleDeg * Math.PI) / 180);
+    if (along < 0 && side <= -along * max) return { x: g.x, y: g.y, dir: g.dir, label, note: '', around: false };
+    const back = GB.Config.cpu.approachBack;
+    return {
+      x: g.x - g.dir.x * back, y: g.y - g.dir.y * back, dir: g.dir,
+      label: `${label}の前へ`, note: along >= 0 ? 'うら側' : '角度がきつい', around: true,
+    };
   }
 
   /**
@@ -271,9 +293,11 @@ GB.BehindView = class {
     // 味方の球のスパーク：その球の次のゲート（ポール）へ送る。選ぶ前もこれを狙っておく
     const t = game.phase === 'spark' ? game.sparkTarget : null;
     if (t && (a ? a.kind === 'send' : t.team === b.team)) {
-      return { ...this.targetOf(game, t), label: `${game.ballName(t)}を${game.nextTargetLabel(t)}へ` };
+      // 飛ばす球は自球にくっつけて置くので、自球の位置から見て決める
+      const s = this.targetOf(game, t, b);
+      return { ...s, label: `${game.ballName(t)}を${s.around ? s.label : `${s.label}へ`}` };
     }
-    return { ...this.targetOf(game, b), label: game.nextTargetLabel(b) };
+    return this.targetOf(game, b);
   }
 
   /** 狙える球：今の球以外で、コートの中にある（スタート前・上がり・アウトボールでない）球 */
@@ -1275,7 +1299,18 @@ GB.BehindView = class {
     if (!a || !at || !b || !bt) return; // カメラの後ろ
 
     // 目標ゲートは足元を黄色く光らせる
-    if (active) this.groundLine(p1.x, p1.y, p2.x, p2.y, 0.1, `rgba(255,225,77,${0.5 + 0.35 * this.glow()})`);
+    if (active) {
+      this.groundLine(p1.x, p1.y, p2.x, p2.y, 0.1, `rgba(255,225,77,${0.5 + 0.35 * this.glow()})`);
+      // 通る向きの矢印（入口の手前から出口の先へ）。逆から通しても通過にならないので、向きを見せる
+      const { dir: d, lat: l } = g;
+      const col = 'rgba(255,214,51,0.95)';
+      this.groundLine(g.x - d.x * 0.32, g.y - d.y * 0.32, g.x + d.x * 0.16, g.y + d.y * 0.16, 0.035, col);
+      this.fillGround([
+        [g.x + d.x * 0.32, g.y + d.y * 0.32],
+        [g.x + d.x * 0.14 + l.x * 0.09, g.y + d.y * 0.14 + l.y * 0.09],
+        [g.x + d.x * 0.14 - l.x * 0.09, g.y + d.y * 0.14 - l.y * 0.09],
+      ], col);
+    }
     // 影（右下へ少し落とす）。足元には小さな丸い影
     this.groundLine(p1.x + 0.02, p1.y + 0.03, p2.x + 0.02, p2.y + 0.03, 0.025, 'rgba(20,50,25,0.28)');
     this.groundCircle(p1.x, p1.y, 0.02, 'rgba(20,50,25,0.3)');
@@ -1411,7 +1446,7 @@ GB.BehindView = class {
     const a = this.aim;
     if (!a || !['ball', 'corner', 'out'].includes(a.kind)) return;
     const p = this.aimPoint(game);
-    if (a.kind === 'ball' && p.label === game.nextTargetLabel(game.currentBall)) return; // 選んだ球がもうない
+    if (a.kind === 'ball' && !GB.BehindView.isAimableBall(game, a.ball)) return; // 選んだ球がもうない
     let { x, y } = p;
     if (a.kind === 'out') { // 1m 外の狙い点ではなく、ラインの上に印を出す
       const { width, height } = GB.Config.court;
