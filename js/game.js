@@ -287,6 +287,38 @@ GB.Game = class {
     };
   }
 
+  /**
+   * 「続きから」用：番の始まりの状態を、JSON にできる形で返す（番の途中の継続打撃・スパークは持たない）
+   */
+  serialize() {
+    const keys = ['x', 'y', 'nextGate', 'gateEntry', 'reverseEntry', 'finished', 'inPlay', 'out', 'exitX', 'exitY'];
+    return {
+      v: 1,
+      teamSize: this.teamSize,
+      balls: this.balls.map(b => Object.fromEntries(keys.map(k => [k, b[k]]))),
+      scores: { ...this.scores },
+      current: this.balls.indexOf(this.currentBall),
+      elapsedMs: this.startedAt === null ? null : performance.now() - this.startedAt,
+    };
+  }
+
+  /** serialize で作った状態から、その球の番の始まりに戻す。形が合わなければ false */
+  restore(d) {
+    if (!d || d.v !== 1 || !Array.isArray(d.balls) || d.balls.length !== d.teamSize * 2) return false;
+    this.reset(d.teamSize);
+    if (this.balls.length !== d.balls.length || !this.balls[d.current]) return false;
+    this.balls.forEach((b, i) => {
+      Object.assign(b, d.balls[i]);
+      b.prevX = b.x;
+      b.prevY = b.y;
+      b.stop();
+    });
+    this.scores = { ...d.scores };
+    this.startedAt = d.elapsedMs === null ? null : performance.now() - d.elapsedMs;
+    this.startTurn(this.balls[d.current]);
+    return true;
+  }
+
   /** saveSnapshot で保存した状態に戻す */
   restoreSnapshot() {
     const s = this.snapshot;
