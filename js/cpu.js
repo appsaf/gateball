@@ -66,6 +66,7 @@ GB.Cpu = class {
 
   /** 本物の試合の状態を、試し用のゲーム（決めなければ this.sb）に写す */
   load(game, s = this.sb) {
+    if (s.balls.length !== game.balls.length) s.reset(game.teamSize); // 球の数をそろえる
     const keys = ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'nextGate', 'finished', 'inPlay', 'out', 'exitX', 'exitY', 'gateEntry', 'reverseEntry'];
     game.balls.forEach((b, i) => {
       const t = s.balls[i];

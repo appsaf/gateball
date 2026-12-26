@@ -4,6 +4,7 @@ window.GB = window.GB || {};
 GB.Game = class {
   constructor() {
     this.listeners = {};
+    this.teamSize = GB.Config.team.size; // 1チームの球の数
     this.buildCourt();
     this.reset();
   }
@@ -29,10 +30,13 @@ GB.Game = class {
     this.pole = { ...GB.Config.layout.pole };
   }
 
-  reset() {
+  /** 試合を始めからにする。teamSize：1チームの球の数（省くと今の数のまま） */
+  reset(teamSize) {
+    const { min, max } = GB.Config.team;
+    if (teamSize) this.teamSize = Math.min(max, Math.max(min, Math.round(teamSize)));
     const s = GB.Config.start;
     // 公式ルールと同じく、奇数が赤・偶数が白。この並び順が打つ順番
-    this.balls = [1, 2, 3, 4, 5, 6].map(n => {
+    this.balls = Array.from({ length: this.teamSize * 2 }, (_, i) => i + 1).map(n => {
       const red = n % 2 === 1;
       return new GB.Ball(s.x, s.y, {
         label: String(n),
@@ -155,7 +159,7 @@ GB.Game = class {
       const next = this.balls[(i + k) % n];
       if (!next.finished) { this.startTurn(next); return; }
     }
-    // ここには来ない（どちらかのチームが3球上がった時点で試合終了になるため）
+    // ここには来ない（どちらかのチームの球が全部上がった時点で試合終了になるため）
   }
 
   get isSettled() {
@@ -596,7 +600,7 @@ GB.Game = class {
       b.stop();
       this.justFinished.push(b);
       this.scores[b.team] += GB.Config.score.goal;
-      // 同じチームの3球が全部上がったら勝ち。決めるのは全球が止まってから（onSettled）
+      // 同じチームの球が全部上がったら勝ち。決めるのは全球が止まってから（onSettled）
       this.emit('goal', { ball: b });
       this.emit('change');
     }
