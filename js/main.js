@@ -495,7 +495,8 @@
     if (!next) { openHandoffIfPending(); return; } // 知らせが出終わったら「渡してね」
 
     // 理由を読ませたい知らせ（long）は、後ろが詰まっていても長めに出す
-    const ms = next.long ? 2200 : annQueue.length ? 750 : 1100;
+    // ゲート通過・上がり（good）は読み切れるよう少し長めに
+    const ms = next.long ? 2200 : annQueue.length ? 750 : next.kind === 'good' ? 1500 : 1100;
     const node = el('div', `ann ${next.kind}`, next.text);
     if (next.sub) node.append(el('small', '', next.sub));
     node.style.setProperty('--ann-ms', `${ms}ms`);

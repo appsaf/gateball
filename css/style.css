@@ -1727,3 +1727,33 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   #score { flex: none; }
   #order { gap: 3px; padding: 4px 5px; }
 }
+
+/* ===== 見た目の仕上げ X-5 ===== */
+/* ノッチ・下のホームバー（viewport-fit=cover）：画面の端の余白を、端末の安全な範囲より狭くしない */
+body {
+  --pad: 10px;
+  padding:
+    max(var(--pad), env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right))
+    max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
+}
+@media (max-width: 600px) { body { --pad: 6px; } }
+#menu, #scoreboard, #result {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+#handoff {
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+/* 押すものは高さ 44px 以上（指で押しやすい大きさの目安） */
+.sb-close, .rs-sub-btn, .mn-seg button { min-height: 44px; }
+/* お知らせの帯も、ほかの画面と同じ丸ゴシックと紺の線（外に白い線）に */
+.ann {
+  font-family: var(--pop-font);
+  border-top-color: var(--navy);
+  border-bottom-color: var(--navy);
+  box-shadow: 0 -2px 0 #fff, 0 2px 0 #fff, 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+/* タイトル：キャラの足元が「タップしてはじめる」に重ならないよう、少し上げる */
+.tt-chars { bottom: calc(14% + 16px); }
+@media (max-height: 500px) { .tt-chars { bottom: 20%; } }
