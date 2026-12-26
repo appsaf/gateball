@@ -296,8 +296,7 @@
       if (b.finished) chip.classList.add('finished');
       if (b.out) chip.classList.add('out');
       const score = ballScore(b);
-      const lcd = el('span', 'sb-lcd', String(score));
-      lcd.dataset.ghost = '8';
+      const lcd = el('span', 'sb-num', String(score));
       if (score > (prevBallScore.get(b) ?? score)) hopAt.set(b, now);
       if (hopAt.has(b)) keepAnim(lcd, 'hop', hopAt.get(b), now);
       prevBallScore.set(b, score);
@@ -342,22 +341,21 @@
   helpBtn.addEventListener('click', () => setHelp(!hudEl.classList.contains('help-open')));
   document.getElementById('stage').addEventListener('pointerdown', () => setHelp(false));
 
-  // スコアボード：上段 赤1・3・5、下段 白2・4・6、中帯に今の番号と経過時間
+  // スコアボード：上段 赤1・3・5、下段 白2・4・6、中帯に今の番と経過時間
   const scoreboard = document.getElementById('scoreboard');
   // 打順の位置ごとのマス（リセットで球は作り直されるので、球ではなく位置で持つ）
   const sbCells = game.balls.map(b => {
     const cell = el('div', 'sb-cell');
-    const lcd = el('span', 'sb-lcd', '0');
-    lcd.dataset.ghost = '88';
+    const lcd = el('span', 'sb-num', '0');
     cell.append(el('small', '', game.ballName(b)), lcd);
     document.getElementById(b.team === 'red' ? 'sbRed' : 'sbWhite').append(cell);
     return { cell, lcd };
   });
   /** 球ごとの得点（通ったゲートの数と上がりから出す。巻き戻しでもずれない） */
   const ballScore = b => b.nextGate * GB.Config.score.gate + (b.finished ? GB.Config.score.goal : 0);
-  const sbArrows = {
-    red: scoreboard.querySelector('.sb-row.red .sb-arrow'),
-    white: scoreboard.querySelector('.sb-row.white .sb-arrow'),
+  const sbRows = {
+    red: scoreboard.querySelector('.sb-row.red'),
+    white: scoreboard.querySelector('.sb-row.white'),
   };
   const refreshScoreboard = () => {
     sbCells.forEach(({ cell, lcd }, i) => {
@@ -368,12 +366,9 @@
     });
     document.getElementById('sbRedTotal').textContent = String(game.scores.red);
     document.getElementById('sbWhiteTotal').textContent = String(game.scores.white);
-    document.getElementById('sbTurn').textContent = game.winner ? '-' : game.currentBall.label;
-    const lit = game.winner || game.currentBall.team; // 今の番のチーム（試合終了なら勝ったチーム）
-    for (const team of ['red', 'white']) {
-      sbArrows[team].classList.toggle('on', team === lit);
-      sbArrows[team].classList.toggle('win', team === game.winner);
-    }
+    document.getElementById('sbTurn').textContent = game.winner ? '-' : game.ballName(game.currentBall);
+    // 勝ったチームの段は合計の札を光らせる
+    for (const team of ['red', 'white']) sbRows[team].classList.toggle('win', team === game.winner);
   };
   /** 経過時間「分:秒」（1時間を超えたら「時:分」に切り替える）。1打目の前は --:-- */
   const sbTime = document.getElementById('sbTime');

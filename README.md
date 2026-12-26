@@ -34,7 +34,3 @@ npx --yes serve . -l 5173
 - `js/effects.js` コートの上の演出
 - `js/main.js` 全体のつなぎ（メニュー・HUD・お知らせ・スコアボード）
 - `sw.js` オフライン用の Service Worker
-
-## ライセンスについて
-
-- 得点板の数字のフォントは [DSEG](https://github.com/keshikan/DSEG)（keshikan 作、SIL Open Font License 1.1。`fonts/DSEG-LICENSE.txt`）を使っています。

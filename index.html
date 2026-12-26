@@ -134,25 +134,23 @@
     </div>
   </div>
 
-  <!-- スコアボード（HUD の得点を押す・試合終了で開く）。数字のマスは main.js が作る -->
+  <!-- スコアボード（HUD の得点を押す・試合終了で開く）。見た目は Canva の見本どおり。得点の丸は main.js が作る -->
   <div id="scoreboard" hidden>
     <div class="sb-body" role="dialog" aria-label="スコアボード">
+      <div class="sb-head">スコア</div>
       <div class="sb-row red">
         <div class="sb-cells" id="sbRed"></div>
-        <span class="sb-arrow">▼</span>
-        <div class="sb-total"><span class="sb-lcd" id="sbRedTotal" data-ghost="88">0</span><small>TOTAL</small></div>
+        <div class="sb-total"><small>合計</small><span class="sb-num" id="sbRedTotal">0</span></div>
       </div>
       <div class="sb-band">
-        <div class="sb-info"><small>NO.</small><span class="sb-lcd" id="sbTurn" data-ghost="8">1</span></div>
-        <div class="sb-title">G・B SCORE</div>
-        <div class="sb-info"><small>TIME</small><span class="sb-lcd" id="sbTime" data-ghost="88:88">--:--</span></div>
+        <div class="sb-info"><small>いまの番</small><span class="sb-num" id="sbTurn">赤1</span></div>
+        <div class="sb-info"><small>時間</small><span class="sb-num" id="sbTime">--:--</span></div>
       </div>
       <div class="sb-row white">
         <div class="sb-cells" id="sbWhite"></div>
-        <span class="sb-arrow">▲</span>
-        <div class="sb-total"><span class="sb-lcd" id="sbWhiteTotal" data-ghost="88">0</span><small>TOTAL</small></div>
+        <div class="sb-total"><small>合計</small><span class="sb-num" id="sbWhiteTotal">0</span></div>
       </div>
-      <button class="sb-close" id="sbClose" type="button">閉じる</button>
+      <button class="sb-close" id="sbClose" type="button">とじる</button>
     </div>
   </div>
 
