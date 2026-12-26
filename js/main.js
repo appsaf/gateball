@@ -344,13 +344,15 @@
   // スコアボード：上段 赤1・3・5、下段 白2・4・6、中帯に今の番と経過時間
   const scoreboard = document.getElementById('scoreboard');
   // 打順の位置ごとのマス（リセットで球は作り直されるので、球ではなく位置で持つ）
-  const sbCells = game.balls.map(b => {
+  // 結果画面にも同じ丸いマスを並べる
+  const makeCells = (redId, whiteId) => game.balls.map(b => {
     const cell = el('div', 'sb-cell');
     const lcd = el('span', 'sb-num', '0');
     cell.append(el('small', '', game.ballName(b)), lcd);
-    document.getElementById(b.team === 'red' ? 'sbRed' : 'sbWhite').append(cell);
+    document.getElementById(b.team === 'red' ? redId : whiteId).append(cell);
     return { cell, lcd };
   });
+  const sbCells = [...makeCells('sbRed', 'sbWhite'), ...makeCells('rsRedCells', 'rsWhiteCells')];
   /** 球ごとの得点（通ったゲートの数と上がりから出す。巻き戻しでもずれない） */
   const ballScore = b => b.nextGate * GB.Config.score.gate + (b.finished ? GB.Config.score.goal : 0);
   const sbRows = {
@@ -359,7 +361,7 @@
   };
   const refreshScoreboard = () => {
     sbCells.forEach(({ cell, lcd }, i) => {
-      const b = game.balls[i];
+      const b = game.balls[i % game.balls.length];
       lcd.textContent = String(ballScore(b));
       cell.classList.toggle('finished', b.finished);
       cell.classList.toggle('current', b === game.currentBall && !game.winner);
@@ -381,6 +383,7 @@
       text = s < 3600 ? `${two(Math.floor(s / 60))}:${two(s % 60)}` : `${two(Math.floor(s / 3600))}h${two(Math.floor(s / 60) % 60)}`;
     }
     if (sbTime.textContent !== text) sbTime.textContent = text;
+    return text;
   };
   const openScoreboard = () => {
     refreshTime();
@@ -397,9 +400,37 @@
   scoreboard.addEventListener('click', e => { if (e.target === scoreboard) closeScoreboard(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeScoreboard(); });
 
+  // 試合終了の結果画面：勝ったチーム・大きな得点・球ごとの得点・試合時間
+  const resultEl = document.getElementById('result');
+  const openResult = () => {
+    if (!game.winner) return;
+    closeScoreboard();
+    refreshScoreboard();
+    const win = game.winner;
+    const title = document.getElementById('rsTitle');
+    title.className = `rs-title ${win}`;
+    title.textContent = `${game.teamName(win)}チームの勝ち！`;
+    const sub = document.getElementById('rsSub');
+    sub.textContent = match && match.kind === 'cpu'
+      ? (win === match.human ? 'あなたの勝ち！ おめでとう！' : 'ざんねん… もう一度ちょうせんしよう！')
+      : 'おめでとう！';
+    sub.hidden = false;
+    for (const team of ['red', 'white']) {
+      const big = document.getElementById(team === 'red' ? 'rsRed' : 'rsWhite');
+      big.textContent = String(game.scores[team]);
+      big.classList.toggle('win', team === win);
+    }
+    document.getElementById('rsTime').textContent = refreshTime();
+    resultEl.hidden = false;
+    document.getElementById('rsAgain').focus({ preventScroll: true });
+  };
+  const closeResult = () => { resultEl.hidden = true; };
+  document.getElementById('rsCourt').addEventListener('click', closeResult); // 最後の盤面を見る（下の札の「結果」で戻れる）
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeResult(); });
+
   const winBar = document.getElementById('winBar');
   const winText = document.getElementById('winText');
-  document.getElementById('winScoreBtn').addEventListener('click', openScoreboard);
+  document.getElementById('winScoreBtn').addEventListener('click', openResult);
 
   // ※ HUD の要素 id は以前のまま（shots 欄に「〇〇の番」を表示する）
   let prevTotal = null;
@@ -541,13 +572,13 @@
     // 止まった瞬間に積まれる知らせもあるので少し待ってから。知らせが出ていれば、出終わってから
     setTimeout(openHandoffIfPending, GB.Config.handoffDelayMs);
   });
-  // 勝ったら知らせを出してから、少し待ってスコアボードを開く
+  // 勝ったら知らせを出してから、少し待って結果画面を開く
   let winTimer = null;
   game.on('win', ({ team }) => {
     announce(`${game.teamName(team)}チームの勝ち！`, 'win');
     if (!(match && match.kind === 'cpu' && team !== match.human)) confetti(); // CPU に負けたときは降らせない
     renderer.resetView(); // コート全体を見せる
-    winTimer = setTimeout(openScoreboard, 1600);
+    winTimer = setTimeout(openResult, 1600);
   });
   game.on('settled', () => {
     if (game.winner) return;
@@ -597,10 +628,12 @@
     game.reset(); // 「赤1の番！」が出る
     clearTimeout(winTimer);
     closeScoreboard();
+    closeResult();
     setMode('play');
     statusEl.textContent = turnMessage();
   };
   document.getElementById('againBtn').addEventListener('click', restart); // 同じ遊び方・同じ強さでもう一度
+  document.getElementById('rsAgain').addEventListener('click', () => wipe(restart));
   statusEl.textContent = turnMessage();
 
   // ===== 遊び方を選ぶ画面 =====
@@ -665,6 +698,7 @@
     mnBack.hidden = !playing(); // 試合の途中なら「試合にもどる」
     setHelp(false);
     closeScoreboard();
+    closeResult();
     behind.cancel();
     menuEl.hidden = false;
   };
@@ -681,6 +715,7 @@
   document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level }));
   mnBack.addEventListener('click', () => wipe(() => { menuEl.hidden = true; }));
   document.getElementById('resetBtn').addEventListener('click', () => wipe(openMenu));
+  document.getElementById('rsMenu').addEventListener('click', () => wipe(openMenu));
   openMenu(); // タイトルを閉じると、遊び方を選ぶ画面が出ている
 
   // ===== タイトル画面 =====

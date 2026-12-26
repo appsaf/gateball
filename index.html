@@ -59,7 +59,7 @@
     <!-- 試合終了：勝敗の札と「もう一度」 -->
     <div id="winBar" hidden>
       <strong id="winText"></strong>
-      <button id="winScoreBtn" type="button">スコア</button>
+      <button id="winScoreBtn" type="button">結果</button>
       <button id="againBtn" type="button">もう一度</button>
     </div>
     <div id="placeBar" hidden>
@@ -151,6 +151,32 @@
         <div class="sb-total"><small>合計</small><span class="sb-num" id="sbWhiteTotal">0</span></div>
       </div>
       <button class="sb-close" id="sbClose" type="button">とじる</button>
+    </div>
+  </div>
+
+  <!-- 試合終了の結果画面（勝ったチーム・得点・球ごとの得点・時間）。中身は main.js が入れる -->
+  <div id="result" hidden>
+    <div class="rs-body" role="dialog" aria-labelledby="rsTitle">
+      <div class="sb-head">試合終了</div>
+      <h2 id="rsTitle" class="rs-title"></h2>
+      <p class="rs-sub" id="rsSub" hidden></p>
+      <div class="rs-score">
+        <span class="rs-team red">赤</span>
+        <span class="rs-big red" id="rsRed">0</span>
+        <span class="rs-dash">−</span>
+        <span class="rs-big white" id="rsWhite">0</span>
+        <span class="rs-team white">白</span>
+      </div>
+      <div class="rs-rows">
+        <div class="sb-row red"><div class="sb-cells" id="rsRedCells"></div></div>
+        <div class="sb-row white"><div class="sb-cells" id="rsWhiteCells"></div></div>
+      </div>
+      <p class="rs-time">試合時間 <span class="sb-num" id="rsTime">--:--</span></p>
+      <div class="rs-btns">
+        <button class="sb-close rs-again" id="rsAgain" type="button">もう一度</button>
+        <button class="rs-sub-btn" id="rsMenu" type="button">メニューへ</button>
+        <button class="rs-sub-btn" id="rsCourt" type="button">コートを見る</button>
+      </div>
     </div>
   </div>
 
