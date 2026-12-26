@@ -70,6 +70,7 @@ GB.Game = class {
     this.sparked = [];    // この番ですでにスパークした球（もう一度自球が当たったら反則）
     this.retouchFoul = false; // この1打で、スパーク済みの球に自球が当たった（反則）
     this.gatePassed = false; // この1打でゲートを通過したか
+    this.bonus = 0;          // 取っておいた継続打撃の数（ゲート通過＋タッチのとき、ゲートの分を後で打つ。ユーザー決定）
     this.entering = !b.inPlay; // スタートエリアからの最初の1打か
     this.reentering = b.inPlay && b.out; // アウトボールの打ち入れの1打か（タッチは無効）
     this.reenterFoul = false; // 打ち入れの1打で他の球に当たった（反則）
@@ -594,8 +595,10 @@ GB.Game = class {
         return;
       }
       if (this.touched.length > 0) {
-        // タッチした球があればスパーク打撃へ（ゲートも通過していた場合も、継続打撃は1回にまとめる）。
+        // タッチした球があればスパーク打撃へ。ゲートも通過していたら、ゲートの分の継続打撃を1回取っておき、
+        // スパーク後の継続打撃の後に打つ（合わせて2回。ユーザー決定）。
         // タッチした球が全部上がってしまった場合は、スパークなしで継続打撃
+        if (this.gatePassed) this.bonus++;
         this.sparkQueue = this.touched.filter(b => !b.finished);
         this.phase = this.sparkQueue.length > 0 ? 'spark' : 'continue';
         this.continueReason = this.sparkQueue.length > 0 ? 'spark' : 'touch';
@@ -603,6 +606,11 @@ GB.Game = class {
         // ゲートを通過したら継続打撃1回
         this.phase = 'continue';
         this.continueReason = 'gate';
+      } else if (this.bonus > 0) {
+        // 取っておいた継続打撃（ゲート通過＋タッチのときのゲートの分）を打つ
+        this.bonus--;
+        this.phase = 'continue';
+        this.continueReason = 'bonus';
       } else {
         this.endTurn();
         return;

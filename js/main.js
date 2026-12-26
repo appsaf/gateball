@@ -657,7 +657,7 @@
   game.on('settled', () => {
     if (game.winner) return;
     if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.ballName(game.sparkTarget)}を飛ばそう`);
-    else if (game.phase === 'continue') announce('継続打撃！', 'info', 'もう1回打てます');
+    else if (game.phase === 'continue') announce('継続打撃！', 'info', game.bonus > 0 ? `あと${game.bonus + 1}回打てます` : 'もう1回打てます');
   });
 
   game.on('settled', () => {
@@ -671,11 +671,15 @@
       const more = rest > 0 ? `（このあと残り${rest}球）` : '';
       text = `${game.ballName(target)}をスパーク打撃：球から下へ引いて上へはじくと、その向きに飛びます${more}`;
     } else if (game.phase === 'continue') {
+      // 取っておいた継続打撃（ゲート通過＋タッチのゲートの分）があれば、残りの回数を出す
+      const times = game.bonus > 0 ? `あと${game.bonus + 1}回打てます` : 'もう1回打てます';
       text = game.continueReason === 'gate'
-        ? 'ゲート通過！ 継続打撃：自球をもう1回打てます'
+        ? `ゲート通過！ 継続打撃：自球を${times}`
         : game.continueReason === 'touch'
-          ? 'タッチした球が上がったのでスパークなし。継続打撃：自球をもう1回打てます'
-          : 'スパーク終了。継続打撃：自球をもう1回打てます';
+          ? `タッチした球が上がったのでスパークなし。継続打撃：自球を${times}`
+          : game.continueReason === 'bonus'
+            ? `ゲート通過の分の継続打撃：自球を${times}`
+            : `スパーク終了。継続打撃：自球を${times}`;
     } else {
       text = turnMessage();
     }
