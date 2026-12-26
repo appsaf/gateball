@@ -594,7 +594,7 @@
   game.on('foul', ({ ball, reason }) => announce('反則！', 'bad', reason === 'retouch'
     ? `${game.ballName(ball)}・スパークした球にまた当たった。元に戻してアウトボール`
     : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, true));
-  game.on('retry', ({ ball }) => announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
+  game.on('retry', ({ ball }) => match && match.kind === 'practice' ? null : announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
   // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
   // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。
   // 出す・出さないは「？」の中の切り替えで決め、覚えておく（あとで CPU 対戦・通信対戦では出さない形にする）
@@ -828,7 +828,6 @@
   const PRACTICE_KEY = 'gb.practice';
   const practiceCard = document.getElementById('practiceCard');
   const pcTitle = document.getElementById('pcTitle');
-  const pcHint = document.getElementById('pcHint');
   const pcRetry = document.getElementById('pcRetry');
   const pcStart = document.getElementById('pcStart');
   const pcNext = document.getElementById('pcNext');
@@ -836,12 +835,12 @@
   const P = GB.Config.layout.pole;
   const before = (g, d) => ({ x: g.x - g.dir.x * d, y: g.y - g.dir.y * d }); // ゲートの手前 d m
   const MISSIONS = [
-    { title: '第1ゲートを通そう', hint: 'スタートの置き場所を決めて、ゲートへまっすぐ', spec: {}, ok: e => e.type === 'gate' && e.gateNumber === 1 },
-    { title: '第2ゲートを通そう', hint: 'ゲートの正面から。足元の矢印の向きに通す', spec: { red: { ...before(G2, 1.6), nextGate: 1 } }, ok: e => e.type === 'gate' && e.gateNumber === 2 },
-    { title: '白の球に当てよう（タッチ）', hint: '狙いの札で「白2」を選ぶと狙いやすい', spec: { red: { x: 14, y: 8, nextGate: 1 }, white: { x: 12, y: 8, nextGate: 1 } }, ok: e => e.type === 'touch' },
-    { title: 'スパークで白を飛ばそう', hint: '白に当てたら、白を好きな方へ飛ばす（球から下へ引いて上へはじく）', spec: { red: { x: 14, y: 8, nextGate: 1 }, white: { x: 12, y: 8, nextGate: 1 } }, ok: e => e.type === 'spark' },
-    { title: '第3ゲートを通そう', hint: '最後のゲート。強すぎると外へ出るので「ちょっと」で', spec: { red: { ...before(G3, 1.5), nextGate: 2 } }, ok: e => e.type === 'gate' && e.gateNumber === 3 },
-    { title: 'ポールに当てて上がろう', hint: '3つのゲートを通った球は、ポールに当てると上がり', spec: { red: { x: P.x, y: P.y + 1.8, nextGate: 3 } }, ok: e => e.type === 'goal' },
+    { short: '第1ゲート', title: '第1ゲートを通そう', hint: 'スタートの置き場所を決めて、ゲートへまっすぐ', spec: {}, ok: e => e.type === 'gate' && e.gateNumber === 1 },
+    { short: '第2ゲート', title: '第2ゲートを通そう', hint: 'ゲートの正面から。足元の矢印の向きに通す', spec: { red: { ...before(G2, 1.6), nextGate: 1 } }, ok: e => e.type === 'gate' && e.gateNumber === 2 },
+    { short: '白にタッチ', title: '白の球に当てよう（タッチ）', hint: '狙いの札で「白2」を選ぶと狙いやすい', spec: { red: { x: 14, y: 8, nextGate: 1 }, white: { x: 12, y: 8, nextGate: 1 } }, ok: e => e.type === 'touch' },
+    { short: 'スパーク', title: 'スパークで白を飛ばそう', hint: '白に当てたら、白を好きな方へ飛ばす（球から下へ引いて上へはじく）', spec: { red: { x: 14, y: 8, nextGate: 1 }, white: { x: 12, y: 8, nextGate: 1 } }, ok: e => e.type === 'spark' },
+    { short: '第3ゲート', title: '第3ゲートを通そう', hint: '最後のゲート。「ふつう」で軽くはじく（強すぎると外へ出る）', spec: { red: { ...before(G3, 1.5), nextGate: 2 } }, ok: e => e.type === 'gate' && e.gateNumber === 3 },
+    { short: '上がり', title: 'ポールに当てて上がろう', hint: '3つのゲートを通った球は、ポールに当てると上がり', spec: { red: { x: P.x, y: P.y + 1.8, nextGate: 3 } }, ok: e => e.type === 'goal' },
   ];
   const practiceDone = () => Math.min(MISSIONS.length, Number(localStorage.getItem(PRACTICE_KEY)) || 0);
   let practice = null; // { kind: 'mission' | 'free', index, cleared, failTimer, undo }
@@ -851,18 +850,25 @@
     document.body.classList.toggle('practice', !!p);
     if (!p) return;
     practiceCard.classList.toggle('done', p.kind === 'mission' && p.cleared);
+    // 1段の細い帯：名前だけ（ヒントは始めたときの知らせと、帯を押したときに出す）
     if (p.kind === 'free') {
-      pcTitle.textContent = '自由に打つ';
-      pcHint.textContent = '何度でも打てる。「やり直し」で打つ前へ';
+      pcTitle.textContent = p.goal ? '上がり！「スタートへ」で' : '自由に打つ';
     } else {
       const m = MISSIONS[p.index];
-      pcTitle.textContent = p.cleared ? `できた！（お題 ${p.index + 1}/${MISSIONS.length}）` : `お題 ${p.index + 1}/${MISSIONS.length}：${m.title}`;
-      pcHint.textContent = p.cleared ? (p.index + 1 < MISSIONS.length ? '次のお題へ進もう' : '全部できた！ おめでとう！') : m.hint;
+      const last = p.index + 1 >= MISSIONS.length;
+      pcTitle.textContent = p.cleared ? (last ? '全部できた！' : 'できた！') : `お題${p.index + 1}：${m.short}`;
     }
     pcStart.hidden = p.kind !== 'free';
     pcNext.hidden = !(p.kind === 'mission' && p.cleared && p.index + 1 < MISSIONS.length);
     pcRetry.hidden = p.kind === 'mission' && p.cleared && p.index + 1 >= MISSIONS.length;
   };
+  const showPracticeHint = () => {
+    const p = practice;
+    if (!p) return;
+    if (p.kind === 'free') announce('自由に打つ', 'info', '何度でも打てる。「やり直し」で打つ前へ');
+    else announce(`お題${p.index + 1}/${MISSIONS.length}：${MISSIONS[p.index].title}`, 'info', MISSIONS[p.index].hint, true);
+  };
+  pcTitle.addEventListener('click', () => { clearAnnounce(); showPracticeHint(); });
   /** 練習の場面を作る（お題 index の場面、または「自由に打つ」のスタート） */
   const setupPractice = () => {
     const p = practice;
@@ -870,9 +876,13 @@
     clearAnnounce();
     behind.abort();
     p.cleared = false;
+    p.goal = false;
     p.undo = null;
+    closePicker(); // 狙いのカードは新しい場面で作り直す
+    behind.cancel();
     game.setupPractice(p.kind === 'mission' ? MISSIONS[p.index].spec : {});
     placing = game.entering;
+    showPracticeHint();
     statusEl.textContent = turnMessage();
     refreshPracticeCard();
   };
@@ -892,7 +902,8 @@
     if (playing() && !window.confirm('れんしゅうを始めますか？\n（今の試合は消えます）')) return;
     wipe(go);
   };
-  document.getElementById('mnMission').addEventListener('click', () => startPractice('mission', Math.min(practiceDone(), MISSIONS.length - 1)));
+  // 次にやるお題から。全部できていたらお題1から
+  document.getElementById('mnMission').addEventListener('click', () => startPractice('mission', practiceDone() >= MISSIONS.length ? 0 : practiceDone()));
   document.getElementById('mnFree').addEventListener('click', () => startPractice('free'));
   pcRetry.addEventListener('click', () => {
     const p = practice;
@@ -900,7 +911,11 @@
     if (p.kind === 'free' && p.undo) { // 打つ前の位置へ
       clearAnnounce();
       behind.abort();
+      closePicker();
+      behind.cancel();
       game.restore(p.undo); // 赤1の番の頭に戻る
+      p.goal = false;
+      refreshPracticeCard();
       game.practice = true;
       p.undo = null;
       placing = game.entering;
@@ -915,7 +930,8 @@
     p.index++;
     setupPractice();
   });
-  document.getElementById('pcEnd').addEventListener('click', () => { stopSwing(); wipe(openMenu); });
+  // おわる：練習を閉じてメニューへ（「試合にもどる」は出さない）
+  document.getElementById('pcEnd').addEventListener('click', () => { stopSwing(); wipe(() => { endPractice(); match = null; openMenu(); }); });
   // 打つ直前の状態を覚える（「自由に打つ」のやり直し用）
   game.on('shot', () => { if (practice && practice.kind === 'free') practice.undo = game.serialize(); }); // 打った瞬間（まだ動く前）の位置
   // お題ができたか：出来事を見て、止まったところで判定する
@@ -925,6 +941,7 @@
     if (MISSIONS[p.index].ok({ type, ...payload })) p.hit = true;
   };
   for (const type of ['gate', 'touch', 'spark', 'goal']) game.on(type, missionEvent(type));
+  game.on('goal', () => { if (practice && practice.kind === 'free') { practice.goal = true; refreshPracticeCard(); } });
   game.on('settled', () => {
     const p = practice;
     if (!p || p.kind !== 'mission' || p.cleared) return;
@@ -954,7 +971,8 @@
   function refreshMenu() {
     // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ
     const save = !playing() && loadSave();
-    document.getElementById('mnMissionInfo').textContent = `お題 ${practiceDone()}/${MISSIONS.length}`;
+    const done = practiceDone();
+    document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた（お題1から）' : `お題${done + 1}へ（${done}/${MISSIONS.length}できた）`;
     mnResume.hidden = !save;
     if (save) {
       const g = save.game, m = save.match;
