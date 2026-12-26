@@ -90,6 +90,7 @@ GB.Cpu = class {
     s.endedAt = null;
     s.justFinished = [];
     s.continueReason = game.continueReason;
+    s.bonus = game.bonus || 0;
   }
 
   /**
@@ -270,6 +271,8 @@ GB.Cpu = class {
     if (!s.winner && s.balls.indexOf(s.currentBall) === meIndex) {
       if (s.phase === 'continue') v += 10;
       if (s.phase === 'spark') v += 10 + 6 * s.sparkQueue.length;
+      // ゲート通過＋タッチで取っておいた継続打撃も、1回ごとに上乗せ（番が終わると消えるので、残せる手ほどよい）
+      if (s.phase !== 'shot') v += 10 * (s.bonus || 0);
     }
     return v;
   }
