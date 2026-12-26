@@ -1790,21 +1790,20 @@ body {
 .credit a { color: inherit; }
 .mn-credit { text-align: center; margin-top: 6px; }
 
-/* 球が7個以上（1チーム4〜5個）：打順の得点を球の右下に小さく重ね、10球でも幅 360px の1段に収める */
-#order.many { gap: 3px; padding: 4px 5px; }
-#order.many .chip { position: relative; gap: 0; padding: 1px 5px 3px 1px; }
-#order.many .chip .sb-num {
-  position: absolute;
-  right: -1px;
-  bottom: -2px;
-  min-width: 0;
-  padding: 0 3px;
-  font-size: 11px;
-  line-height: 1.25;
-}
-
 /* 1チーム4〜5個：スコアボードと結果画面の丸いマスを小さくして1段に収める */
 #scoreboard.many .sb-cells, #result.many .sb-cells { gap: 3px; }
 #scoreboard.many .sb-cell, #result.many .sb-cell { width: 44px; height: 44px; }
-#scoreboard.many .sb-cell small, #result.many .sb-cell small { font-size: 10px; }
+#scoreboard.many .sb-cell small, #result.many .sb-cell small { font-size: 12px; letter-spacing: -0.03em; }
 #scoreboard.many .sb-cell .sb-num, #result.many .sb-cell .sb-num { font-size: 19px; margin-top: 1px; }
+
+/* レビューの直し A：打順の得点は四角い札にして、番号の丸と形で見分ける（「①⓪」が「10」に読めないように） */
+#order .chip .sb-num { border-radius: 5px; }
+/* 球が7個以上（1チーム4〜5個）：得点を球の下に出して、番号に重ねずに10球を1段に収める */
+#order.many { gap: 2px; padding: 3px 4px; }
+#order.many .chip { flex-direction: column; gap: 1px; padding: 1px 0; border-radius: 10px; }
+#order.many .chip .num { width: 24px; height: 24px; font-size: 13px; }
+#order.many .chip .sb-num { min-width: 22px; padding: 0 3px; font-size: 12px; line-height: 1.3; }
+/* D：球が転がる間の「上から見る」ボタンが出ているときは、CPU の札と狙いの札をその下へずらす */
+#rollBtn:not([hidden]) ~ #cpuThink, #rollBtn:not([hidden]) ~ #aimTag { top: 58px; }
+/* C：メニューの「球の数」の下に「1チーム」と小さく */
+.mn-label small { display: block; font-size: 10px; font-weight: 800; line-height: 1.1; }
