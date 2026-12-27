@@ -13,6 +13,7 @@
   /** その球は CPU が打つか（CPU と対戦で、人のチームでない球） */
   const isCpuBall = ball => !!match && match.kind === 'cpu' && ball.team !== match.human;
   const renderer = new GB.Renderer(canvas);
+  renderer.allowRotate = true; // 縦長の画面では、上からの図を90°回して大きく描く（ミニマップは回さない。ユーザー決定）
   const behind = new GB.BehindView(renderer, game);
   const input = new GB.Input(canvas, renderer, game);
 
@@ -1267,7 +1268,7 @@
     // 演出は今の視点の上に重ねる（後ろからは遠近をつけ、上からは高さを少し上へずらして見せる）
     effects.draw(renderer.ctx, showBehind
       ? (x, y, z) => { const p = behind.project(x, y, z); return p && { x: p.x, y: p.y, k: behind.focal / p.d }; }
-      : (x, y, z) => ({ x: renderer.wx(x), y: renderer.wy(y) - z * renderer.scale * 0.5, k: renderer.scale }),
+      : (x, y, z) => renderer.project(x, y, z), // 回して描いているときも本当の画面の点を返す
     showBehind ? 1 : Math.max(1, 40 / renderer.scale));
     minimapEl.hidden = !showBehind; // 上からの画面のときは、ミニマップは要らない
     if (showBehind) drawMinimap();
