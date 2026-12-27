@@ -62,12 +62,41 @@ GB.Cpu = class {
     return { x: t.x - t.gate.dir.x * back, y: t.y - t.gate.dir.y * back };
   }
 
+  // ===== 別の流れ（Web Worker）へ渡す形 =====
+
+  /** 考えるのに要る試合の状態を、そのまま送れる形（球は番号）にする。cpu-worker.js へ渡す */
+  static pack(game) {
+    const idx = arr => arr.map(b => game.balls.indexOf(b));
+    return {
+      teamSize: game.teamSize,
+      balls: game.balls.map(b => Object.fromEntries(GB.Cpu.LOAD_KEYS.map(k => [k, b[k]]))),
+      current: game.balls.indexOf(game.currentBall),
+      phase: game.phase,
+      touched: idx(game.touched),
+      sparkQueue: idx(game.sparkQueue),
+      sparked: idx(game.sparked),
+      entering: game.entering,
+      reentering: game.reentering,
+      scores: { ...game.scores },
+      startedAt: game.startedAt ?? 0,
+      continueReason: game.continueReason,
+      bonus: game.bonus || 0,
+    };
+  }
+
+  /** pack の形から、ゲーム g を同じ状態にする（試し打ちと同じ写し方を使う） */
+  static unpack(d, g, cpu) {
+    const balls = d.balls;
+    const pick = arr => arr.map(i => balls[i]);
+    cpu.load({ ...d, balls, currentBall: balls[d.current], touched: pick(d.touched), sparkQueue: pick(d.sparkQueue), sparked: pick(d.sparked) }, g);
+  }
+
   // ===== 試し打ち =====
 
   /** 本物の試合の状態を、試し用のゲーム（決めなければ this.sb）に写す */
   load(game, s = this.sb) {
     if (s.balls.length !== game.balls.length) s.reset(game.teamSize); // 球の数をそろえる
-    const keys = ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'nextGate', 'finished', 'inPlay', 'out', 'exitX', 'exitY', 'gateEntry', 'reverseEntry'];
+    const keys = GB.Cpu.LOAD_KEYS;
     game.balls.forEach((b, i) => {
       const t = s.balls[i];
       for (const k of keys) t[k] = b[k];
@@ -506,3 +535,6 @@ GB.Cpu = class {
     this.comboChanged = pool[0] !== before; // 2打先を読んで選ぶ手が変わったか（確かめ用）
   }
 };
+
+/** 試し用のゲームへ写す、球ごとの値 */
+GB.Cpu.LOAD_KEYS = ['x', 'y', 'prevX', 'prevY', 'vx', 'vy', 'nextGate', 'finished', 'inPlay', 'out', 'exitX', 'exitY', 'gateEntry', 'reverseEntry'];
