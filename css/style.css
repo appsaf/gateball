@@ -2361,3 +2361,12 @@ body.practice #order, body.practice #score { display: none; }
 #mnGoNet:active { box-shadow: 0 0 0 3px var(--navy), 0 2px 0 3px #b8417f; }
 /* .mn-main の display:flex が hidden に勝って「続きから」が消えなかったので、hidden を優先する */
 .mn-main[hidden] { display: none; }
+
+/* D-4：結果画面の★を、淡い黄色の札にまとめて上下に余白（得点とくっついて窮屈だった） */
+.rs-stars {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: min(300px, 100%); margin: 10px auto 12px; padding: 8px 12px 10px;
+  border: 2px solid #f1d27a; border-radius: 16px; background: #fff8dc;
+}
+.rs-stars.new .rs-stars-head { padding: 1px 10px; border-radius: 999px; background: #e8484d; color: #fff; }
+.rs-stars-note { margin-top: 0; }
