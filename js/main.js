@@ -1182,7 +1182,7 @@
     }
     cpuThinkEl.hidden = mode !== 'play';
     // 地図・メニュー・スコアボードを開いている間は待つ（戻ると続きから）
-    if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden) return;
+    if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden || !howtoEl.hidden) return;
     const job = cpuJob;
     const cfg = GB.Config.cpu;
 
@@ -1239,6 +1239,60 @@
     if (job.stage === 'fired' && !behind.swing && now - job.firedAt > 1500) cpuJob = null;
   };
 
+  // ===== 遊び方（5枚を横にめくる） =====
+  // メニューの「遊び方」と「？」の「遊び方を見る」から開く。指で横にめくるか、つぎへ／もどる。
+  // 一度開いたら覚えておき、メニューのボタンを目立たせるのをやめる
+  const HOWTO_KEY = 'gb.howto';
+  const howtoEl = document.getElementById('howto');
+  const htPages = document.getElementById('htPages');
+  const htPrev = document.getElementById('htPrev');
+  const htNext = document.getElementById('htNext');
+  const htCount = document.getElementById('htCount');
+  const htDots = [...document.querySelectorAll('#htDots i')];
+  const htTotal = htPages.children.length;
+  const mnHowto = document.getElementById('mnHowto');
+  const showHowtoNew = () => mnHowto.classList.toggle('new', localStorage.getItem(HOWTO_KEY) !== 'seen');
+  showHowtoNew();
+  let htIndex = 0;
+  const htShow = i => {
+    htIndex = Math.min(Math.max(i, 0), htTotal - 1);
+    htCount.textContent = `${htIndex + 1} / ${htTotal}`;
+    htDots.forEach((d, k) => d.classList.toggle('on', k === htIndex));
+    htPrev.disabled = htIndex === 0;
+    htNext.textContent = htIndex === htTotal - 1 ? 'とじる' : 'つぎへ';
+  };
+  const htGo = i => htPages.scrollTo({ left: htPages.clientWidth * i, behavior: 'smooth' });
+  htPages.addEventListener('scroll', () => {
+    const i = Math.round(htPages.scrollLeft / Math.max(htPages.clientWidth, 1));
+    if (i !== htIndex) htShow(i);
+  }, { passive: true });
+  const openHowto = () => {
+    howtoEl.hidden = false;
+    htPages.scrollLeft = 0;
+    htShow(0);
+    try { localStorage.setItem(HOWTO_KEY, 'seen'); } catch { /* 保存できない端末 */ }
+    showHowtoNew();
+    sound.tap();
+    htNext.focus();
+  };
+  const closeHowto = () => { howtoEl.hidden = true; };
+  mnHowto.addEventListener('click', openHowto);
+  document.getElementById('howtoHelpBtn').addEventListener('click', () => { setHelp(false); openHowto(); });
+  document.getElementById('htClose').addEventListener('click', () => { sound.tap(); closeHowto(); });
+  htPrev.addEventListener('click', () => { sound.tap(); htGo(htIndex - 1); });
+  htNext.addEventListener('click', () => {
+    sound.tap();
+    if (htIndex === htTotal - 1) closeHowto();
+    else htGo(htIndex + 1);
+  });
+  howtoEl.addEventListener('click', e => { if (e.target === howtoEl) closeHowto(); }); // 外側を押すと閉じる
+  document.addEventListener('keydown', e => {
+    if (howtoEl.hidden) return;
+    if (e.key === 'Escape') closeHowto();
+    else if (e.key === 'ArrowRight') htGo(htIndex + 1);
+    else if (e.key === 'ArrowLeft') htGo(htIndex - 1);
+  });
+
   // ===== 初めて打つときの指の案内 =====
   // 人が打てるときに、球の上で「下へ引く → 上へはじく」を指の絵で繰り返して見せる。
   // 人が1回打てたら出さない（覚えておく）。「？」の「指の案内をもう一度」で戻せる
@@ -1261,7 +1315,7 @@
     // 触っている間・振っている間・知らせやカードが出ている間は消す（指の操作のじゃまをしない）
     const show = !coachDone && showBehind && !!bs && !behind.cpu && !behind.placing && !behind.picking
       && !behind.drag && !behind.swing && game.canShoot() && behind.arrived(game)
-      && menuEl.hidden && scoreboard.hidden && handoffEl.hidden && !annTimer;
+      && menuEl.hidden && scoreboard.hidden && handoffEl.hidden && howtoEl.hidden && !annTimer;
     coachEl.hidden = !show;
     if (show) {
       coachEl.style.left = `${bs.x}px`;
@@ -1299,7 +1353,7 @@
     const can = game.canShoot() && menuEl.hidden;
     if (can && !wasCan) { shotLeft = GB.Config.match.shotClock; lastTick = 0; }
     wasCan = can;
-    const paused = !scoreboard.hidden || !handoffEl.hidden || annTimer || (behind.swing && !behind.swing.fired);
+    const paused = !scoreboard.hidden || !handoffEl.hidden || !howtoEl.hidden || annTimer || (behind.swing && !behind.swing.fired);
     if (can && !paused) {
       shotLeft -= frameDt;
       const sec = Math.ceil(shotLeft);
