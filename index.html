@@ -14,6 +14,8 @@
   <meta name="apple-mobile-web-app-title" content="ゲートボール">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/style.css">
+  <!-- タイトルのロゴは最初に見えるので、ほかの絵より先に読み込む -->
+  <link rel="preload" as="image" href="img/title-logo.png" fetchpriority="high">
 </head>
 <body>
   <header id="hud">
@@ -343,10 +345,10 @@
     </div>
     <!-- ロゴとキャラは Canva で作った絵（img/title-logo.png・title-chars.png。どちらも背景は透明） -->
     <div class="tt-logo">
-      <h1 class="tt-name"><img src="img/title-logo.png" alt="ねらえ！ゲートボール大作戦" width="1100" height="730"></h1>
+      <h1 class="tt-name"><img src="img/title-logo.png" fetchpriority="high" decoding="async" alt="ねらえ！ゲートボール大作戦" width="1100" height="730"></h1>
       <p class="tt-copy">当てて、飛ばして、作戦勝ち！</p>
     </div>
-    <img class="tt-chars" src="img/title-chars.png" alt="" aria-hidden="true" width="800" height="502">
+    <img class="tt-chars" src="img/title-chars.png" fetchpriority="low" alt="" aria-hidden="true" width="800" height="502">
     <span class="tt-start">タップしてはじめる</span>
     <small class="tt-ver">v0.1</small>
   </div>
