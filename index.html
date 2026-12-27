@@ -31,6 +31,7 @@
       </ul>
       <!-- チュートリアルを見直す -->
       <div class="help-links">
+        <button id="howtoHelpBtn" type="button">遊び方を見る</button>
         <button id="coachAgainBtn" type="button">指の案内をもう一度</button>
       </div>
       <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
@@ -145,12 +146,123 @@
       </section>
       <!-- れんしゅう：お題（6問を順に）と、自由に打つ -->
       <div class="mn-practice">
+        <button class="mn-sub mn-howto" id="mnHowto" type="button"><strong>遊び方</strong><small>はじめに</small></button>
         <button class="mn-sub" id="mnMission" type="button"><strong>れんしゅう</strong><small id="mnMissionInfo">お題 0/6</small></button>
         <button class="mn-sub" id="mnFree" type="button"><strong>れんしゅう</strong><small>自由に打つ</small></button>
       </div>
       <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
       <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
       <p class="credit mn-credit">通信対戦は準備中　BGM:MusMus</p>
+    </div>
+  </div>
+
+  <!-- 遊び方（5枚。横にめくる・つぎへ／もどる）。メニューと「？」から開く。main.js が動かす。
+       絵のコートは 20m×15m を 10倍（端に 10 の余白）：x → 10 + 10x、y → 10 + 10y -->
+  <div id="howto" hidden>
+    <div class="ht-card" role="dialog" aria-modal="true" aria-labelledby="htHead">
+      <div class="ht-top">
+        <h2 id="htHead">遊び方</h2>
+        <span class="ht-count" id="htCount">1 / 5</span>
+        <button class="ht-close" id="htClose" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div class="ht-pages" id="htPages">
+        <section class="ht-page" aria-label="1 勝ち方">
+          <h3>① 勝ち方</h3>
+          <svg class="ht-fig" viewBox="0 0 220 175" role="img" aria-label="スタートから第1・第2・第3ゲートを通ってポールへ">
+            <rect class="f-out" x="0" y="0" width="220" height="175" rx="8"/>
+            <rect class="f-court" x="10" y="10" width="200" height="150"/>
+            <rect class="f-start" x="180" y="160" width="20" height="10"/>
+            <text class="f-small" x="190" y="172" text-anchor="middle">スタート</text>
+            <path class="f-route" d="M190 162 L190 104 Q190 30 120 30 L60 30 Q24 30 30 100 Q36 140 100 140 L150 140 Q150 104 118 90"/>
+            <g class="f-gate"><path d="M182 120 h16"/><text x="160" y="124">第1</text></g>
+            <g class="f-gate"><path d="M90 22 v16"/><text x="80" y="54">第2</text></g>
+            <g class="f-gate"><path d="M110 132 v16"/><text x="98" y="128">第3</text></g>
+            <circle class="f-pole" cx="110" cy="85" r="5"/>
+            <text class="f-label" x="110" y="74" text-anchor="middle">ポール</text>
+          </svg>
+          <p>赤と白のチームで対戦。自分の球を<b>第1→第2→第3ゲート</b>の順に通して、最後に<b>ポールに当てる</b>と「上がり」。</p>
+          <p>チームの球が<b>全部先に上がった方の勝ち</b>。打つ順は 赤1→白2→赤3… と交代です。</p>
+        </section>
+        <section class="ht-page" aria-label="2 打ち方">
+          <h3>② 打ち方</h3>
+          <svg class="ht-fig" viewBox="0 0 220 175" role="img" aria-label="左右で向き、球から下へ引いて上へはじく">
+            <rect class="f-out" x="0" y="0" width="220" height="175" rx="8"/>
+            <path class="f-arrow2" d="M18 40 h56 M18 40 l10 -7 M18 40 l10 7 M74 40 l-10 -7 M74 40 l-10 7"/>
+            <text class="f-label" x="46" y="24" text-anchor="middle">左右で向き</text>
+            <circle class="f-red" cx="120" cy="70" r="11"/>
+            <path class="f-dash" d="M120 84 v50"/>
+            <text class="f-label" x="136" y="118">① 下へ引く</text>
+            <path class="f-up" d="M120 52 v-30 M120 22 l-9 12 M120 22 l9 12"/>
+            <text class="f-label" x="136" y="34">② 上へシュッ</text>
+            <text class="f-finger" x="109" y="162">👆</text>
+            <text class="f-small" x="14" y="96">引くほど遠くへ</text>
+            <text class="f-small" x="14" y="114">止めて離すと</text>
+            <text class="f-small" x="14" y="128">やめる</text>
+          </svg>
+          <p>画面を<b>左右に動かして向き</b>を決め、<b>球から下へ引いて、上へシュッとはじく</b>と打てます。引くほど遠くへ転がります。</p>
+          <p>上の<b>狙いの札</b>でゲートや球を選ぶと、強さ（ちょっと・ふつう・つよい）も合わせてくれます。</p>
+        </section>
+        <section class="ht-page" aria-label="3 タッチとスパーク">
+          <h3>③ タッチとスパーク</h3>
+          <svg class="ht-fig" viewBox="0 0 220 175" role="img" aria-label="自分の球を当てて、その球を足元に置いて飛ばす">
+            <rect class="f-out" x="0" y="0" width="220" height="175" rx="8"/>
+            <text class="f-label" x="14" y="24">1 当てる（タッチ）</text>
+            <circle class="f-red" cx="40" cy="52" r="9"/>
+            <path class="f-move" d="M52 52 h40"/>
+            <circle class="f-white" cx="104" cy="52" r="9"/>
+            <text class="f-star" x="116" y="44">!</text>
+            <text class="f-label" x="14" y="98">2 くっつけて置き、自分の球を打つ</text>
+            <circle class="f-red" cx="60" cy="130" r="9"/>
+            <circle class="f-white" cx="78" cy="130" r="9"/>
+            <text class="f-foot" x="44" y="120">👟</text>
+            <path class="f-move" d="M92 130 h80"/>
+            <circle class="f-white f-ghost" cx="186" cy="130" r="9"/>
+            <text class="f-small" x="120" y="156">当てた球だけ飛ぶ</text>
+          </svg>
+          <p>自分の球を他の球に当てると<b>タッチ</b>。当てた球を自分の球にくっつけて置き、自分の球を打つと、<b>当てた球だけが飛びます</b>（スパーク打撃）。</p>
+          <p>相手の球は<b>コートの外へ出して</b>アウトに、味方の球は<b>次のゲートの近くへ</b>送りましょう。</p>
+        </section>
+        <section class="ht-page" aria-label="4 もう1回打てる・アウト">
+          <h3>④ もう1回打てる・アウト</h3>
+          <svg class="ht-fig" viewBox="0 0 220 175" role="img" aria-label="ゲートを通るともう1回、外に出るとアウト">
+            <rect class="f-out" x="0" y="0" width="220" height="175" rx="8"/>
+            <rect class="f-court" x="10" y="10" width="200" height="150"/>
+            <g class="f-gate"><path d="M52 60 h26"/></g>
+            <circle class="f-red" cx="65" cy="40" r="8"/>
+            <path class="f-move" d="M65 120 V54"/>
+            <text class="f-label" x="22" y="140">通ると</text>
+            <text class="f-label" x="22" y="156">もう1回！</text>
+            <circle class="f-white" cx="150" cy="80" r="8"/>
+            <path class="f-move" d="M160 80 H216"/>
+            <text class="f-bad" x="150" y="120" text-anchor="middle">外に出たら</text>
+            <text class="f-bad" x="150" y="138" text-anchor="middle">アウト</text>
+          </svg>
+          <p><b>ゲートを通る・タッチする</b>と、もう1回打てます（継続打撃）。</p>
+          <p>コートの外に出た球は<b>アウト</b>。次の番は、出た所から<b>打ち入れるだけ</b>（他の球に当てると反則）。スパークした球に、もう一度自分の球を当てるのも反則です。</p>
+        </section>
+        <section class="ht-page" aria-label="5 得点と画面">
+          <h3>⑤ 得点と画面</h3>
+          <svg class="ht-fig" viewBox="0 0 220 175" role="img" aria-label="ゲート1点、上がり2点">
+            <rect class="f-out" x="0" y="0" width="220" height="175" rx="8"/>
+            <rect class="f-tile" x="16" y="22" width="88" height="62" rx="10"/>
+            <text class="f-big" x="60" y="58" text-anchor="middle">ゲート</text>
+            <text class="f-pt" x="60" y="78" text-anchor="middle">1点</text>
+            <rect class="f-tile" x="116" y="22" width="88" height="62" rx="10"/>
+            <text class="f-big" x="160" y="58" text-anchor="middle">上がり</text>
+            <text class="f-pt" x="160" y="78" text-anchor="middle">2点</text>
+            <text class="f-label" x="110" y="112" text-anchor="middle">1つの球で最大 5点</text>
+            <text class="f-small" x="110" y="138" text-anchor="middle">左上の地図：押すと大きく</text>
+            <text class="f-small" x="110" y="156" text-anchor="middle">上の得点：押すとスコアボード</text>
+          </svg>
+          <p>ゲート1つで<b>1点</b>、上がりで<b>2点</b>。時間の上限がある試合は、時間切れのとき<b>点数の多い方の勝ち</b>です。</p>
+          <p>左上の<b>地図</b>で全体を、上の<b>得点</b>でスコアボードを見られます。困ったら「<b>？</b>」へ。</p>
+        </section>
+      </div>
+      <div class="ht-nav">
+        <button class="ht-prev" id="htPrev" type="button">もどる</button>
+        <div class="ht-dots" id="htDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <button class="ht-next" id="htNext" type="button">つぎへ</button>
+      </div>
     </div>
   </div>
 
