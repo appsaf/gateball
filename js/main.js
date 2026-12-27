@@ -1090,6 +1090,7 @@
     stopSwing();
     behind.cancel();
     menuEl.hidden = false;
+    window.dispatchEvent(new Event('gb-menu-open')); // 初めてなら遊び方を出す（下の「遊び方」が聞く）
   };
   const startMatch = m => {
     // 試合の途中で新しい試合を始めるときだけ確かめる（押し間違えで試合が消えないように）
@@ -1113,7 +1114,11 @@
   const closeTitle = () => {
     if (titleEl.hidden || titleEl.classList.contains('leaving')) return;
     titleEl.classList.add('leaving');
-    setTimeout(() => { titleEl.hidden = true; titleEl.classList.remove('leaving'); }, 350);
+    setTimeout(() => {
+      titleEl.hidden = true;
+      titleEl.classList.remove('leaving');
+      if (!menuEl.hidden) window.dispatchEvent(new Event('gb-menu-open')); // メニューが見えたので、初めてなら遊び方を出す
+    }, 350);
   };
   titleEl.addEventListener('click', closeTitle);
   titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') closeTitle(); });
@@ -1182,7 +1187,7 @@
     }
     cpuThinkEl.hidden = mode !== 'play';
     // 地図・メニュー・スコアボードを開いている間は待つ（戻ると続きから）
-    if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden) return;
+    if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden || !howtoEl.hidden) return;
     const job = cpuJob;
     const cfg = GB.Config.cpu;
 
@@ -1239,6 +1244,92 @@
     if (job.stage === 'fired' && !behind.swing && now - job.firedAt > 1500) cpuJob = null;
   };
 
+  // ===== 遊び方（5枚を横にめくる） =====
+  // メニューの「遊び方」と「？」の「遊び方を見る」から開く。指で横にめくるか、つぎへ／もどる。
+  // 一度開いたら覚えておき、メニューのボタンを目立たせるのをやめる
+  const HOWTO_KEY = 'gb.howto';
+  const howtoEl = document.getElementById('howto');
+  const htPages = document.getElementById('htPages');
+  const htPrev = document.getElementById('htPrev');
+  const htNext = document.getElementById('htNext');
+  const htCount = document.getElementById('htCount');
+  const htDots = [...document.querySelectorAll('#htDots i')];
+  const htTotal = htPages.children.length;
+  const mnHowto = document.getElementById('mnHowto');
+  const showHowtoNew = () => mnHowto.classList.toggle('new', localStorage.getItem(HOWTO_KEY) !== 'seen');
+  showHowtoNew();
+  let htIndex = 0;
+  const htShow = i => {
+    htIndex = Math.min(Math.max(i, 0), htTotal - 1);
+    htCount.textContent = `${htIndex + 1} / ${htTotal}`;
+    htDots.forEach((d, k) => d.classList.toggle('on', k === htIndex));
+    htPrev.disabled = htIndex === 0;
+    htNext.textContent = htIndex === htTotal - 1 ? 'とじる' : 'つぎへ';
+  };
+  const htGo = i => htPages.scrollTo({ left: htPages.clientWidth * i, behavior: 'smooth' });
+  htPages.addEventListener('scroll', () => {
+    const i = Math.round(htPages.scrollLeft / Math.max(htPages.clientWidth, 1));
+    if (i !== htIndex) htShow(i);
+  }, { passive: true });
+  const openHowto = () => {
+    howtoEl.hidden = false;
+    htPages.scrollLeft = 0;
+    htShow(0);
+    try { localStorage.setItem(HOWTO_KEY, 'seen'); } catch { /* 保存できない端末 */ }
+    showHowtoNew();
+    sound.tap();
+    htNext.focus();
+  };
+  const closeHowto = () => { howtoEl.hidden = true; };
+  // 初めてメニューを開いたときは、遊び方の1枚目を自動で出す（ボタンが下の方で見つけにくいため）
+  window.addEventListener('gb-menu-open', () => { if (localStorage.getItem(HOWTO_KEY) !== 'seen') openHowto(); });
+  mnHowto.addEventListener('click', openHowto);
+  document.getElementById('howtoHelpBtn').addEventListener('click', () => { setHelp(false); openHowto(); });
+  document.getElementById('htClose').addEventListener('click', () => { sound.tap(); closeHowto(); });
+  htPrev.addEventListener('click', () => { sound.tap(); htGo(htIndex - 1); });
+  htNext.addEventListener('click', () => {
+    sound.tap();
+    if (htIndex === htTotal - 1) closeHowto();
+    else htGo(htIndex + 1);
+  });
+  howtoEl.addEventListener('click', e => { if (e.target === howtoEl) closeHowto(); }); // 外側を押すと閉じる
+  document.addEventListener('keydown', e => {
+    if (howtoEl.hidden) return;
+    if (e.key === 'Escape') closeHowto();
+    else if (e.key === 'ArrowRight') htGo(htIndex + 1);
+    else if (e.key === 'ArrowLeft') htGo(htIndex - 1);
+  });
+
+  // ===== 初めて打つときの指の案内 =====
+  // 人が打てるときに、球の上で「下へ引く → 上へはじく」を指の絵で繰り返して見せる。
+  // 人が1回打てたら出さない（覚えておく）。「？」の「指の案内をもう一度」で戻せる
+  const COACH_KEY = 'gb.coach';
+  const coachEl = document.getElementById('coach');
+  let coachDone = localStorage.getItem(COACH_KEY) === 'done';
+  game.on('shot', ({ ball }) => {
+    if (coachDone || isCpuBall(ball)) return;
+    coachDone = true;
+    try { localStorage.setItem(COACH_KEY, 'done'); } catch { /* 保存できない端末 */ }
+  });
+  document.getElementById('coachAgainBtn').addEventListener('click', () => {
+    coachDone = false;
+    try { localStorage.removeItem(COACH_KEY); } catch { /* 保存できない端末 */ }
+    setHelp(false);
+    sound.tap();
+  });
+  const updateCoach = showBehind => {
+    const bs = behind.ballScreen;
+    // 触っている間・振っている間・知らせやカードが出ている間は消す（指の操作のじゃまをしない）
+    const show = !coachDone && showBehind && !!bs && !behind.cpu && !behind.placing && !behind.picking
+      && !behind.drag && !behind.swing && game.canShoot() && behind.arrived(game)
+      && menuEl.hidden && scoreboard.hidden && handoffEl.hidden && howtoEl.hidden && !annTimer;
+    coachEl.hidden = !show;
+    if (show) {
+      coachEl.style.left = `${bs.x}px`;
+      coachEl.style.top = `${bs.y}px`;
+    }
+  };
+
   // 固定タイムステップのゲームループ
   const dt = GB.Config.physics.fixedDt;
   let last = performance.now();
@@ -1269,7 +1360,7 @@
     const can = game.canShoot() && menuEl.hidden;
     if (can && !wasCan) { shotLeft = GB.Config.match.shotClock; lastTick = 0; }
     wasCan = can;
-    const paused = !scoreboard.hidden || !handoffEl.hidden || annTimer || (behind.swing && !behind.swing.fired);
+    const paused = !scoreboard.hidden || !handoffEl.hidden || !howtoEl.hidden || annTimer || (behind.swing && !behind.swing.fired);
     if (can && !paused) {
       shotLeft -= frameDt;
       const sec = Math.ceil(shotLeft);
@@ -1320,6 +1411,7 @@
     updateAimUi(showBehind);
     if (showBehind) behind.draw(game);
     else renderer.draw(game);
+    updateCoach(showBehind);
     // 演出は今の視点の上に重ねる（後ろからは遠近をつけ、上からは高さを少し上へずらして見せる）
     effects.draw(renderer.ctx, showBehind
       ? (x, y, z) => { const p = behind.project(x, y, z); return p && { x: p.x, y: p.y, k: behind.focal / p.d }; }
