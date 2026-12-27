@@ -900,9 +900,16 @@
     if (!match || match.kind === 'practice' || match.kind === 'net' || game.winner || game.startedAt === null) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ match, game: game.serialize() })); } catch { /* 保存できない端末 */ }
   });
-  game.on('win', () => localStorage.removeItem(SAVE_KEY));
+  game.on('win', () => { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(NET_SAVE_KEY); });
   const mnResume = document.getElementById('mnResume');
   const mnResumeInfo = document.getElementById('mnResumeInfo');
+  // 通信対戦の途中で読み込み直した・閉じたときに戻れるよう、部屋番号と自分の側だけ端末に覚える（試合の中身は部屋にある）
+  const NET_SAVE_KEY = 'gb.netMatch';
+  const loadNetSave = () => {
+    try { const d = JSON.parse(localStorage.getItem(NET_SAVE_KEY) || 'null'); return d && /^\d{6}$/.test(d.code) && d.role ? d : null; } catch { return null; }
+  };
+  const mnNetResume = document.getElementById('mnNetResume');
+  const mnNetResumeInfo = document.getElementById('mnNetResumeInfo');
   mnResume.addEventListener('click', () => {
     const d = loadSave();
     if (!d) { refreshMenu(); return; }
@@ -1076,6 +1083,9 @@
     const done = practiceDone();
     document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた（お題1から）' : `お題${done + 1}へ（${done}/${MISSIONS.length}できた）`;
     mnResume.hidden = !save;
+    const ns = !playing() && loadNetSave();
+    mnNetResume.hidden = !ns;
+    if (ns) mnNetResumeInfo.textContent = `部屋 ${ns.code}・あなたは${ns.me === 'red' ? '赤' : '白'}・1チーム${ns.size}個`;
     if (save) {
       const g = save.game, m = save.match;
       const who = m.kind === 'cpu' ? `CPU（${(cpuLevels[m.level] || cpuLevels[0]).name}）と` : '1台で2人・';
@@ -1107,7 +1117,8 @@
     menuEl.hidden = false;
     window.dispatchEvent(new Event('gb-menu-open')); // 初めてなら遊び方を出す（下の「遊び方」が聞く）
   };
-  const startMatch = m => {
+  /** ready：試合を始め直した直後に呼ぶ（通信対戦に戻るとき、部屋の状態に合わせるため） */
+  const startMatch = (m, ready) => {
     // 試合の途中で新しい試合を始めるときだけ確かめる（押し間違えで試合が消えないように）
     if (playing() && !window.confirm('新しい試合を始めますか？\n（今の試合は消えます）')) return;
     wipe(() => {
@@ -1116,6 +1127,7 @@
       match = m;
       menuEl.hidden = true;
       restart(); // 「赤1の番！」が出る
+      if (ready) ready();
     });
   };
   // メニューは2ページ：1ページ目で遊び方を選び、2ページ目でその設定だけを決める
@@ -1308,6 +1320,7 @@
   let netHbVal = null, netHbSeen = 0; // 相手の「つながっている」の値と、それが変わった時刻
   let netGone = false;     // 相手が抜けた
   let netChain = Promise.resolve(); // 送る順番を守るためのつなぎ
+  let netRedo = null;      // 戻ったとき：自分が打ったが止まった後の状態を送れていなかった打ち方 { seq, move }
   const NET_HB_MS = 5000, NET_QUIET_MS = 20000;
 
   const ntMsg = (t, ok = false) => { ntMsgEl.textContent = t; ntMsgEl.classList.toggle('ok', ok); };
@@ -1378,21 +1391,68 @@
   document.getElementById('ntJoin').addEventListener('click', joinNet);
   ntCode.addEventListener('keydown', e => { if (e.key === 'Enter') joinNet(); });
 
-  /** 2人そろったので試合を始める */
-  const beginNet = m => {
+  /** 2人そろったので試合を始める。ready は通信対戦に戻るとき（startMatch と同じ） */
+  const beginNet = (m, ready) => {
     netDlg.hidden = true;
     netSeq = 0;
     netSent = null;
     netJob = null;
     netOverride = null;
+    netRedo = null;
     netGone = false;
     netHbVal = null;
     netHbSeen = performance.now();
     clearInterval(netHbTimer);
     net.heartbeat(m.role);
     netHbTimer = setInterval(() => net.heartbeat(m.role), NET_HB_MS);
-    startMatch(m);
+    try { localStorage.setItem(NET_SAVE_KEY, JSON.stringify({ code: m.code, role: m.role, me: m.me, size: m.size })); } catch { /* 保存できない端末 */ }
+    startMatch(m, ready);
   };
+
+  // 「通信対戦にもどる」：部屋がまだあり相手も抜けていなければ、最後に止まった後の状態から続ける
+  mnNetResume.addEventListener('click', async () => {
+    const s = loadNetSave();
+    if (!s || netBusy || playing()) { refreshMenu(); return; }
+    netBusy = true;
+    sound.tap();
+    mnNetResumeInfo.textContent = 'つないでいます…';
+    // 戻れない：ボタンに理由を出したままにする（もう一度押すか、メニューを開き直すと消える）
+    const fail = text => {
+      localStorage.removeItem(NET_SAVE_KEY);
+      mnNetResumeInfo.textContent = `${text}（押すと消えます）`;
+    };
+    try {
+      await net.ensureToken();
+      const room = await net.req('GET', `rooms/${s.code}`);
+      const other = s.role === 'host' ? 'guest' : 'host';
+      if (!room || room[s.role] !== net.uid) { fail('その試合はもう終わっています'); return; }
+      if (room.left) { net.removeRoom(s.code); fail('相手が抜けたので、試合は終わりました'); return; }
+      if (!room[other]) { net.removeRoom(s.code); fail('その試合はもう終わっています'); return; }
+      // 最後に「止まった後の状態」がある打ち方と、その次（まだ止まっていない打ち方）
+      const moves = room.moves || {};
+      let last = -1;
+      while (moves[GB.Net.moveKey(last + 1)] && moves[GB.Net.moveKey(last + 1)].after) last++;
+      const state = last >= 0 ? moves[GB.Net.moveKey(last)].after : null;
+      if (state && state.winner) { net.removeRoom(s.code); fail('その試合はもう終わっています'); return; }
+      const pending = moves[GB.Net.moveKey(last + 1)] || null;
+      await net.listen(s.code, onNetRoom);
+      const m = { kind: 'net', code: s.code, role: s.role, me: s.me, size: room.size, time: 0 };
+      beginNet(m, () => {
+        if (state) {
+          GB.Net.applyState(game, state);
+          if (game.startedAt === null) game.startedAt = performance.now();
+        }
+        netSeq = last + 1;
+        // 自分が打って、止まる前に閉じていた：こちらでもう一度転がして、止まった後の状態を送る
+        if (pending && game.balls[pending.b] && game.balls[pending.b].team === s.me) netRedo = { seq: last + 1, move: pending };
+        statusEl.textContent = turnMessage();
+      });
+    } catch (e) {
+      console.warn('net:', e);
+      refreshMenu();
+      mnNetResumeInfo.textContent = netErrText(e);
+    } finally { netBusy = false; }
+  });
   /** 通信対戦をやめる：試合が終わっていたか相手が抜けていたら部屋を消し、そうでなければ「抜けた」と書く */
   const netEnd = m => {
     clearInterval(netHbTimer);
@@ -1400,6 +1460,8 @@
     netJob = null;
     netOverride = null;
     netSent = null;
+    netRedo = null;
+    localStorage.removeItem(NET_SAVE_KEY);
     const done = !!game.winner || netGone;
     net.stop();
     if (done) net.removeRoom(m.code);
@@ -1436,7 +1498,7 @@
   const netMoveAt = seq => netRoom && netRoom.moves && netRoom.moves[GB.Net.moveKey(seq)];
 
   // 自分が打った：送る。相手の打ち方の再生で打った：送られてきた位置・速さにそろえる
-  const isNetMine = ball => !!match && match.kind === 'net' && ball.team === match.me && !netJob;
+  const isNetMine = ball => !!match && match.kind === 'net' && ball.team === match.me && !netJob && !netRedo;
   game.on('shot', ({ ball }) => {
     if (netOverride && netOverride.move.k === 's') {
       const m = netOverride.move;
@@ -1482,14 +1544,15 @@
   const updateNet = frameDt => {
     if (!match || match.kind !== 'net') { cpuThinkEl.classList.remove('remote'); return; }
     const remote = !game.winner && isRemoteBall(game.currentBall);
-    const busy = remote || !!netJob; // 再生が終わって状態を合わせるまでは、自分の番でも打てない
+    const busy = remote || !!netJob || !!netRedo; // 再生が終わって状態を合わせるまでは、自分の番でも打てない
     behind.cpu = busy;
     cpuThinkEl.classList.add('remote');
     cpuThinkEl.hidden = mode !== 'play' || !busy || netGone;
     if (busy) {
       const quiet = performance.now() - netHbSeen > NET_QUIET_MS;
       const waiting = !netJob || netJob.stage === 'after';
-      cpuThinkText.textContent = quiet ? '📡 相手の通信が切れています…'
+      cpuThinkText.textContent = netJob && netJob.mine ? '📡 さっきの1打を送り直しています'
+        : quiet ? '📡 相手の通信が切れています…'
         : waiting ? '📡 相手の番…' : '📡 相手が打っています';
       cpuThinkEl.classList.toggle('thinking', waiting || quiet);
       cpuMsEl.textContent = '';
@@ -1497,6 +1560,12 @@
     // 地図・メニュー・スコアボードなどを開いている間は再生を待つ（戻ると続きから）
     if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden || !howtoEl.hidden || netGone) return;
     const now = performance.now();
+    if (!netJob && netRedo) {
+      // 戻ったとき：止まる前に閉じた自分の1打を、同じ速さでもう一度転がす
+      if (!game.canShoot()) return;
+      netJob = { seq: netRedo.seq, stage: 'start', since: now, move: netRedo.move, mine: true };
+      netRedo = null;
+    }
     if (!netJob) {
       if (!remote || !game.canShoot()) return;
       const move = netMoveAt(netSeq);
@@ -1544,6 +1613,13 @@
       }
       if (netOverride || behind.swing || !game.isSettled) return;
       job.stage = 'after';
+      return;
+    }
+    if (job.stage === 'after' && job.mine) {
+      const seq = job.seq, after = GB.Net.pack(game);
+      netSend(() => net.sendAfter(seq, after));
+      netSeq = seq + 1;
+      netJob = null;
       return;
     }
     if (job.stage === 'after') {
