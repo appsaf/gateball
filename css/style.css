@@ -1168,7 +1168,14 @@ body {
 }
 /* タイトル画面と同じ Canva のロゴ */
 #mnTitle { line-height: 0; text-align: center; }
-.mn-logo { display: inline-block; width: min(250px, 72%); height: auto; }
+.mn-logo {
+  display: inline-block; width: min(250px, 72%); height: auto;
+  /* タイトルと同じく、白い縁と影で空から浮かせる */
+  filter:
+    drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff)
+    drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+    drop-shadow(0 3px 0 rgba(20, 35, 90, 0.3));
+}
 .mn-main {
   display: flex;
   flex-direction: column;
