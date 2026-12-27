@@ -908,8 +908,6 @@
   const loadNetSave = () => {
     try { const d = JSON.parse(localStorage.getItem(NET_SAVE_KEY) || 'null'); return d && /^\d{6}$/.test(d.code) && d.role ? d : null; } catch { return null; }
   };
-  const mnNetResume = document.getElementById('mnNetResume');
-  const mnNetResumeInfo = document.getElementById('mnNetResumeInfo');
   mnResume.addEventListener('click', () => {
     const d = loadSave();
     if (!d) { refreshMenu(); return; }
@@ -1083,9 +1081,6 @@
     const done = practiceDone();
     document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた（お題1から）' : `お題${done + 1}へ（${done}/${MISSIONS.length}できた）`;
     mnResume.hidden = !save;
-    const ns = !playing() && loadNetSave();
-    mnNetResume.hidden = !ns;
-    if (ns) mnNetResumeInfo.textContent = `部屋 ${ns.code}・あなたは${ns.me === 'red' ? '赤' : '白'}・1チーム${ns.size}個`;
     if (save) {
       const g = save.game, m = save.match;
       const who = m.kind === 'cpu' ? `CPU（${(cpuLevels[m.level] || cpuLevels[0]).name}）と` : '1台で2人・';
@@ -1364,6 +1359,7 @@
       const code = await net.createRoom(menuPref.size);
       netWaiting = code;
       document.getElementById('ntShowCode').textContent = code;
+      showNetStep(false);
       netDlg.hidden = false; // 番号を見せて相手を待つ
       ntMsg('');
       await net.listen(code, onNetRoom);
@@ -1409,17 +1405,55 @@
     startMatch(m, ready);
   };
 
-  // 「通信対戦にもどる」：部屋がまだあり相手も抜けていなければ、最後に止まった後の状態から続ける
-  mnNetResume.addEventListener('click', async () => {
+  // 通信対戦の途中で閉じたあと、開き直してメニューが出たら「もどりますか？」と聞く（1回だけ）
+  const ntWait = document.getElementById('ntWait');
+  const ntRejoin = document.getElementById('ntRejoin');
+  const ntRejoinInfo = document.getElementById('ntRejoinInfo');
+  const ntRejoinGo = document.getElementById('ntRejoinGo');
+  const ntRejoinQuit = document.getElementById('ntRejoinQuit');
+  /** 待ち画面と「もどりますか？」の、どちらを出すか */
+  const showNetStep = rejoin => {
+    ntWait.hidden = rejoin;
+    ntRejoin.hidden = !rejoin;
+    document.getElementById('ntHead').textContent = rejoin ? '試合のつづき' : '通信対戦';
+  };
+  let rejoinAsked = false;
+  window.addEventListener('gb-menu-open', () => {
     const s = loadNetSave();
-    if (!s || netBusy || playing()) { refreshMenu(); return; }
+    if (rejoinAsked || !s || playing() || netWaiting) return;
+    rejoinAsked = true;
+    showNetStep(true);
+    ntRejoinInfo.textContent = `部屋 ${s.code}・あなたは${s.me === 'red' ? '赤' : '白'}`;
+    ntRejoinGo.hidden = false;
+    document.getElementById('ntRejoinAsk').hidden = false;
+    ntRejoinQuit.textContent = 'やめる（試合を終わる）';
+    ntMsg('');
+    netDlg.hidden = false;
+  });
+  // やめる：相手に「抜けた」と伝えて終わる（戻れないと分かったあとは、閉じるだけ）
+  ntRejoinQuit.addEventListener('click', () => {
+    if (netBusy) return;
+    sound.tap();
+    const s = loadNetSave();
+    localStorage.removeItem(NET_SAVE_KEY);
+    if (s && !ntRejoinGo.hidden) net.ensureToken().then(() => net.req('PUT', `rooms/${s.code}/left`, s.role)).catch(() => {});
+    netDlg.hidden = true;
+    ntMsg('');
+  });
+  // もどる：部屋がまだあり相手も抜けていなければ、最後に止まった後の状態から続ける
+  ntRejoinGo.addEventListener('click', async () => {
+    const s = loadNetSave();
+    if (!s || netBusy || playing()) { netDlg.hidden = true; return; }
     netBusy = true;
     sound.tap();
-    mnNetResumeInfo.textContent = 'つないでいます…';
-    // 戻れない：ボタンに理由を出したままにする（もう一度押すか、メニューを開き直すと消える）
+    ntRejoinInfo.textContent = 'つないでいます…';
+    // 戻れない：理由を出して、「とじる」だけにする
     const fail = text => {
       localStorage.removeItem(NET_SAVE_KEY);
-      mnNetResumeInfo.textContent = `${text}（押すと消えます）`;
+      ntRejoinInfo.textContent = text;
+      ntRejoinGo.hidden = true;
+      document.getElementById('ntRejoinAsk').hidden = true;
+      ntRejoinQuit.textContent = 'とじる';
     };
     try {
       await net.ensureToken();
@@ -1449,8 +1483,7 @@
       });
     } catch (e) {
       console.warn('net:', e);
-      refreshMenu();
-      mnNetResumeInfo.textContent = netErrText(e);
+      ntRejoinInfo.textContent = netErrText(e);
     } finally { netBusy = false; }
   });
   /** 通信対戦をやめる：試合が終わっていたか相手が抜けていたら部屋を消し、そうでなければ「抜けた」と書く */
