@@ -1090,6 +1090,7 @@
     stopSwing();
     behind.cancel();
     menuEl.hidden = false;
+    window.dispatchEvent(new Event('gb-menu-open')); // 初めてなら遊び方を出す（下の「遊び方」が聞く）
   };
   const startMatch = m => {
     // 試合の途中で新しい試合を始めるときだけ確かめる（押し間違えで試合が消えないように）
@@ -1113,7 +1114,11 @@
   const closeTitle = () => {
     if (titleEl.hidden || titleEl.classList.contains('leaving')) return;
     titleEl.classList.add('leaving');
-    setTimeout(() => { titleEl.hidden = true; titleEl.classList.remove('leaving'); }, 350);
+    setTimeout(() => {
+      titleEl.hidden = true;
+      titleEl.classList.remove('leaving');
+      if (!menuEl.hidden) window.dispatchEvent(new Event('gb-menu-open')); // メニューが見えたので、初めてなら遊び方を出す
+    }, 350);
   };
   titleEl.addEventListener('click', closeTitle);
   titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') closeTitle(); });
@@ -1276,6 +1281,8 @@
     htNext.focus();
   };
   const closeHowto = () => { howtoEl.hidden = true; };
+  // 初めてメニューを開いたときは、遊び方の1枚目を自動で出す（ボタンが下の方で見つけにくいため）
+  window.addEventListener('gb-menu-open', () => { if (localStorage.getItem(HOWTO_KEY) !== 'seen') openHowto(); });
   mnHowto.addEventListener('click', openHowto);
   document.getElementById('howtoHelpBtn').addEventListener('click', () => { setHelp(false); openHowto(); });
   document.getElementById('htClose').addEventListener('click', () => { sound.tap(); closeHowto(); });
