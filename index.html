@@ -118,9 +118,6 @@
         <button class="mn-main mn-resume" id="mnResume" type="button" hidden>
           <strong>続きから</strong><small id="mnResumeInfo"></small>
         </button>
-        <button class="mn-main mn-resume" id="mnNetResume" type="button" hidden>
-          <strong>通信対戦にもどる</strong><small id="mnNetResumeInfo"></small>
-        </button>
         <button class="mn-main" id="mnGoCpu" type="button">
           <strong>CPU と対戦</strong><small>強さを5段階から選べる</small>
         </button>
@@ -197,6 +194,13 @@
         <p class="nt-code" id="ntShowCode">------</p>
         <p class="nt-note nt-waiting">相手が入るのを待っています…</p>
         <button class="mn-back" id="ntCancel" type="button">やめる</button>
+      </div>
+      <!-- 通信対戦の途中で閉じたあと、開き直したとき：試合にもどるか聞く -->
+      <div class="nt-step" id="ntRejoin" hidden>
+        <p class="nt-note" id="ntRejoinAsk">通信対戦の試合が途中です。<br>もどりますか？</p>
+        <p class="nt-note nt-sub" id="ntRejoinInfo"></p>
+        <button class="mn-main" id="ntRejoinGo" type="button"><strong>もどる</strong></button>
+        <button class="mn-back" id="ntRejoinQuit" type="button">やめる（試合を終わる）</button>
       </div>
     </div>
   </div>
