@@ -109,8 +109,15 @@ GB.Physics = {
         const vrel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
         if (vrel >= 0) continue;
         const imp = -(1 + e) * vrel / 2;
+        // 相手に向かって転がっていた球は、当たった後に回転で前へ転がり出す（止まっていた球・離れていく球は回っていないので、そのまま）
+        const aFollow = a.moving && a.vx * nx + a.vy * ny < 0;
+        const bFollow = b.moving && b.vx * nx + b.vy * ny > 0;
+        const avx = a.vx, avy = a.vy, bvx = b.vx, bvy = b.vy;
         a.vx += imp * nx; a.vy += imp * ny;
         b.vx -= imp * nx; b.vy -= imp * ny;
+        const f = GB.Config.ball.follow || 0;
+        if (aFollow) { a.vx += (avx - a.vx) * f; a.vy += (avy - a.vy) * f; }
+        if (bFollow) { b.vx += (bvx - b.vx) * f; b.vy += (bvy - b.vy) * f; }
         hits.push({ a, b });
       }
     }
