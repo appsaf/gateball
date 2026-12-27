@@ -12,6 +12,9 @@
   let match = null;
   /** その球は CPU が打つか（CPU と対戦で、人のチームでない球） */
   const isCpuBall = ball => !!match && match.kind === 'cpu' && ball.team !== match.human;
+  // 通信対戦：{ kind: 'net', code: 部屋番号, role: 'host'|'guest', me: 'red'|'white', size }
+  /** その球は通信相手が打つか（通信対戦で、自分のチームでない球） */
+  const isRemoteBall = ball => !!match && match.kind === 'net' && ball.team !== match.me;
   const renderer = new GB.Renderer(canvas);
   renderer.allowRotate = true; // 縦長の画面では、上からの図を90°回して大きく描く（ミニマップは回さない。ユーザー決定）
   const behind = new GB.BehindView(renderer, game);
@@ -505,10 +508,12 @@
     const sub = document.getElementById('rsSub');
     const timeNote = game.byTime ? '時間切れ・点数で勝負　' : '';
     sub.textContent = timeNote + (win === 'draw' ? 'いい勝負！'
-      : match && match.kind === 'cpu'
-        ? (win === match.human ? 'あなたの勝ち！ おめでとう！' : 'ざんねん… もう一度ちょうせんしよう！')
+      : match && (match.kind === 'cpu' || match.kind === 'net')
+        ? (win === (match.human || match.me) ? 'あなたの勝ち！ おめでとう！' : 'ざんねん… もう一度ちょうせんしよう！')
         : 'おめでとう！');
     sub.hidden = false;
+    // 通信対戦の「もう一度」は2人そろえないとできないので出さない（メニューから部屋を作り直す）
+    document.getElementById('rsAgain').hidden = !!match && match.kind === 'net';
     showStars();
     for (const team of ['red', 'white']) {
       const big = document.getElementById(team === 'red' ? 'rsRed' : 'rsWhite');
@@ -541,6 +546,7 @@
     targetEl.textContent = game.winner ? '試合終了' : `${game.nextTargetLabel(game.currentBall).replace('ゴールポール', 'ポール')}`;
     // 試合終了：勝敗の札を残す
     winBar.hidden = !game.winner;
+    document.getElementById('againBtn').hidden = !!match && match.kind === 'net';
     if (game.winner) {
       winText.className = game.winner;
       winText.textContent = `${game.resultText()}（赤 ${game.scores.red} − ${game.scores.white} 白）`;
@@ -553,6 +559,7 @@
   const turnMessage = () => {
     const name = game.ballName(game.currentBall);
     if (isCpuBall(game.currentBall)) return `${game.turnNote}${name}（CPU）の番です`;
+    if (isRemoteBall(game.currentBall)) return `${game.turnNote}${name}（相手）の番です`;
     const how = game.entering ? 'スタートエリアから第1ゲートを狙って打ってください'
       : game.reentering ? 'アウトボールをコートに打ち入れてください（この1打ではタッチ・ゲート通過になりません）'
       : '自球を打ってください';
@@ -695,7 +702,9 @@
     : game.reentering ? 'アウトボールを打ち入れ'
     : `次は${game.nextTargetLabel(ball)}`;
   const announceTurn = ball => announce(
-    isCpuBall(ball) ? `CPU の番（${game.ballName(ball)}）` : `${game.ballName(ball)}の番！`,
+    isCpuBall(ball) ? `CPU の番（${game.ballName(ball)}）`
+      : isRemoteBall(ball) ? `相手の番（${game.ballName(ball)}）`
+        : match && match.kind === 'net' ? `あなたの番！（${game.ballName(ball)}）` : `${game.ballName(ball)}の番！`,
     `turn-${ball.team}`, turnHow(ball));
   function openHandoffIfPending() {
     const ball = pendingTurn;
@@ -735,7 +744,8 @@
   let winTimer = null;
   game.on('win', ({ team }) => {
     announce(`${game.resultText()}！`, 'win', game.byTime ? '時間切れ・点数で勝負' : undefined);
-    if (!(match && match.kind === 'cpu' && team !== match.human)) confetti(); // CPU に負けたときは降らせない
+    // CPU や通信相手に負けたときは降らせない
+    if (!(match && ((match.kind === 'cpu' && team !== match.human) || (match.kind === 'net' && team !== match.me)))) confetti();
     renderer.resetView(); // コート全体を見せる
     winTimer = setTimeout(openResult, 1600);
   });
@@ -886,7 +896,8 @@
     try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && d.match && d.game ? d : null; } catch { return null; }
   };
   game.on('turn', () => {
-    if (!match || match.kind === 'practice' || game.winner || game.startedAt === null) return;
+    // 通信対戦は端末に残さない（続きは部屋のデータにある）
+    if (!match || match.kind === 'practice' || match.kind === 'net' || game.winner || game.startedAt === null) return;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ match, game: game.serialize() })); } catch { /* 保存できない端末 */ }
   });
   game.on('win', () => localStorage.removeItem(SAVE_KEY));
@@ -901,6 +912,7 @@
       behind.abort();
       cpuJob = null;
       endPractice();
+      if (match && match.kind === 'net') netEnd(match);
       match = d.match;
       if (!game.restore(d.game)) { localStorage.removeItem(SAVE_KEY); match = null; game.reset(); refreshMenu(); return; }
       clearTimeout(winTimer);
@@ -982,6 +994,7 @@
       clearTimeout(winTimer);
       closeScoreboard();
       closeResult();
+      if (match && match.kind === 'net') netEnd(match); // 通信対戦の部屋から抜ける
       match = { kind: 'practice' };
       practice = { kind, index, cleared: false, failTimer: 0, undo: null };
       setMode('play');
@@ -1096,6 +1109,8 @@
     // 試合の途中で新しい試合を始めるときだけ確かめる（押し間違えで試合が消えないように）
     if (playing() && !window.confirm('新しい試合を始めますか？\n（今の試合は消えます）')) return;
     wipe(() => {
+      // 通信対戦の部屋から抜ける（同じ部屋で始め直すときを除く）
+      if (match && match.kind === 'net' && match.code !== m.code) netEnd(match);
       match = m;
       menuEl.hidden = true;
       restart(); // 「赤1の番！」が出る
@@ -1244,6 +1259,291 @@
     if (job.stage === 'fired' && !behind.swing && now - job.firedAt > 1500) cpuJob = null;
   };
 
+  // ===== 通信対戦 =====
+  // 1人が部屋を作り（赤・先攻）、もう1人が6桁の番号で入る（白・後攻）。通信は js/net.js（Firebase）。
+  // 自分の番：打った瞬間に「どの球をどこからどの速さで」を送り、止まったら全部の球の状態を送る。
+  // 相手の番：CPU の番と同じ見せ方（カメラが回る → 振って打つ）で再生し、打った瞬間に速さを送られた値にそろえ、
+  //   止まったら送られた状態と比べて、違えば合わせる（端末ごとの計算のわずかな差で、ずれることがあるため）
+  const net = new GB.Net();
+  const netDlg = document.getElementById('netDlg');
+  const ntStart = document.getElementById('ntStart');
+  const ntWait = document.getElementById('ntWait');
+  const ntMsgEl = document.getElementById('ntMsg');
+  const ntCode = document.getElementById('ntCode');
+  let netSeq = 0;          // 次の打ち方の番号（両方の端末で同じに数える）
+  let netSent = null;      // 自分が打って、止まった後の状態をまだ送っていない打ち方の番号
+  let netJob = null;       // 相手の打ち方を再生している途中 { seq, stage, since, move }
+  let netOverride = null;  // 再生で打った瞬間に、送られてきた位置・速さにそろえる打ち方
+  let netRoom = null;      // 受け取った部屋のデータ
+  let netWaiting = null;   // 部屋を作って相手を待っている間の部屋番号
+  let netBusy = false;     // 作る・入るの通信中（ボタンの二度押しを防ぐ）
+  let netHbTimer = null;   // 自分が「つながっている」を書き込む間隔
+  let netHbVal = null, netHbSeen = 0; // 相手の「つながっている」の値と、それが変わった時刻
+  let netGone = false;     // 相手が抜けた
+  let netChain = Promise.resolve(); // 送る順番を守るためのつなぎ
+  const NET_HB_MS = 5000, NET_QUIET_MS = 20000;
+
+  const ntMsg = (t, ok = false) => { ntMsgEl.textContent = t; ntMsgEl.classList.toggle('ok', ok); };
+  const netErrText = e => e && e.reason ? e.message
+    : !navigator.onLine ? 'インターネットにつながっていません'
+      : e && (e.status === 401 || e.status === 403) ? '通信対戦の準備ができていません（設定を確かめてください）'
+        : 'うまくつながりませんでした。少ししてからもう一度';
+  /** 送る（失敗したら少し待って何回かやり直す。順番は守る） */
+  const netSend = fn => {
+    netChain = netChain.then(async () => {
+      for (let i = 0; i < 6; i++) {
+        try { await fn(); return; } catch (e) {
+          if (e && (e.status === 401 || e.status === 403)) { console.warn('net:', e.message); return; }
+          await new Promise(r => setTimeout(r, 500 * (i + 1)));
+        }
+      }
+      console.warn('net: 送れませんでした');
+    });
+  };
+
+  const openNet = () => {
+    ntStart.hidden = false;
+    ntWait.hidden = true;
+    ntMsg('');
+    document.getElementById('ntCreateInfo').textContent = `作った人が赤（先攻）・1チーム${menuPref.size}個`;
+    netDlg.hidden = false;
+    sound.tap();
+  };
+  /** 待っている部屋をやめる（相手がまだ入っていなければ部屋を消す） */
+  const cancelWaiting = () => {
+    if (!netWaiting) return;
+    const code = netWaiting;
+    netWaiting = null;
+    net.stop();
+    net.removeRoom(code);
+  };
+  const closeNet = () => { cancelWaiting(); netDlg.hidden = true; };
+  document.getElementById('mnNet').addEventListener('click', openNet);
+  document.getElementById('ntClose').addEventListener('click', () => { sound.tap(); closeNet(); });
+  document.getElementById('ntCancel').addEventListener('click', () => {
+    sound.tap();
+    cancelWaiting();
+    ntWait.hidden = true;
+    ntStart.hidden = false;
+    ntMsg('');
+  });
+  netDlg.addEventListener('click', e => { if (e.target === netDlg) closeNet(); });
+
+  document.getElementById('ntCreate').addEventListener('click', async () => {
+    if (netBusy) return;
+    netBusy = true;
+    sound.tap();
+    ntMsg('部屋を作っています…', true);
+    try {
+      const code = await net.createRoom(menuPref.size);
+      netWaiting = code;
+      document.getElementById('ntShowCode').textContent = code;
+      ntStart.hidden = true;
+      ntWait.hidden = false;
+      ntMsg('');
+      await net.listen(code, onNetRoom);
+    } catch (e) {
+      console.warn('net:', e);
+      ntMsg(netErrText(e));
+    } finally { netBusy = false; }
+  });
+  const joinNet = async () => {
+    if (netBusy) return;
+    const code = ntCode.value.replace(/\D/g, '');
+    if (code.length !== 6) { ntMsg('部屋番号は6けたの数字です'); return; }
+    netBusy = true;
+    sound.tap();
+    ntMsg('つないでいます…', true);
+    try {
+      const room = await net.joinRoom(code);
+      await net.listen(code, onNetRoom);
+      beginNet({ kind: 'net', code, role: 'guest', me: 'white', size: room.size, time: 0 });
+    } catch (e) {
+      console.warn('net:', e);
+      ntMsg(netErrText(e));
+    } finally { netBusy = false; }
+  };
+  document.getElementById('ntJoin').addEventListener('click', joinNet);
+  ntCode.addEventListener('keydown', e => { if (e.key === 'Enter') joinNet(); });
+
+  /** 2人そろったので試合を始める */
+  const beginNet = m => {
+    netDlg.hidden = true;
+    netSeq = 0;
+    netSent = null;
+    netJob = null;
+    netOverride = null;
+    netGone = false;
+    netHbVal = null;
+    netHbSeen = performance.now();
+    clearInterval(netHbTimer);
+    net.heartbeat(m.role);
+    netHbTimer = setInterval(() => net.heartbeat(m.role), NET_HB_MS);
+    startMatch(m);
+  };
+  /** 通信対戦をやめる：試合が終わっていたか相手が抜けていたら部屋を消し、そうでなければ「抜けた」と書く */
+  const netEnd = m => {
+    clearInterval(netHbTimer);
+    netHbTimer = null;
+    netJob = null;
+    netOverride = null;
+    netSent = null;
+    const done = !!game.winner || netGone;
+    net.stop();
+    if (done) net.removeRoom(m.code);
+    else net.leave(m.role);
+    netRoom = null;
+  };
+
+  /** 部屋のデータが変わった（受信） */
+  function onNetRoom(room) {
+    netRoom = room;
+    // 部屋を作って待っている：相手が入ったら始める
+    if (netWaiting && room && room.guest) {
+      const code = netWaiting;
+      netWaiting = null;
+      beginNet({ kind: 'net', code, role: 'host', me: 'red', size: room.size, time: 0 });
+      return;
+    }
+    if (!match || match.kind !== 'net' || net.code !== match.code) return;
+    const other = match.role === 'host' ? 'guest' : 'host';
+    const hb = room && room.hb && room.hb[other];
+    if (hb !== netHbVal) { netHbVal = hb; netHbSeen = performance.now(); }
+    // 相手が抜けた・部屋が消えた（試合が終わった後は知らせない）
+    if (!netGone && !game.winner && (!room || room.left === other)) {
+      netGone = true;
+      announce('相手が抜けました', 'bad', '試合を終わります', true);
+      setTimeout(() => {
+        if (!(match && match.kind === 'net' && netGone)) return;
+        netEnd(match); // 部屋を片付ける
+        match = null;  // 「試合にもどる」は出さない
+        wipe(openMenu);
+      }, 2600);
+    }
+  }
+  const netMoveAt = seq => netRoom && netRoom.moves && netRoom.moves[GB.Net.moveKey(seq)];
+
+  // 自分が打った：送る。相手の打ち方の再生で打った：送られてきた位置・速さにそろえる
+  const isNetMine = ball => !!match && match.kind === 'net' && ball.team === match.me && !netJob;
+  game.on('shot', ({ ball }) => {
+    if (netOverride && netOverride.move.k === 's') {
+      const m = netOverride.move;
+      ball.x = ball.prevX = m.x;
+      ball.y = ball.prevY = m.y;
+      ball.vx = m.vx;
+      ball.vy = m.vy;
+      netOverride = null;
+      return;
+    }
+    if (!isNetMine(ball)) return;
+    const seq = netSeq++;
+    netSent = seq;
+    const move = { k: 's', b: game.balls.indexOf(ball), x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy };
+    netSend(() => net.sendMove(seq, move));
+  });
+  game.on('spark', ({ ball, target }) => {
+    if (netOverride && netOverride.move.k === 'k') {
+      const m = netOverride.move;
+      target.x = target.prevX = m.x;
+      target.y = target.prevY = m.y;
+      target.vx = m.vx;
+      target.vy = m.vy;
+      netOverride = null;
+      return;
+    }
+    if (!isNetMine(ball)) return;
+    const seq = netSeq++;
+    netSent = seq;
+    const move = { k: 'k', b: game.balls.indexOf(ball), t: game.balls.indexOf(target), x: target.x, y: target.y, vx: target.vx, vy: target.vy };
+    netSend(() => net.sendMove(seq, move));
+  });
+  // 自分の打った球が止まった：止まった後の状態を送る（番の切り替え・勝敗もすんだ後）
+  game.on('settled', () => {
+    if (netSent === null || !match || match.kind !== 'net') return;
+    const seq = netSent;
+    netSent = null;
+    const after = GB.Net.pack(game);
+    netSend(() => net.sendAfter(seq, after));
+  });
+
+  /** 毎フレーム：相手の番の札、相手の打ち方の再生 */
+  const updateNet = frameDt => {
+    if (!match || match.kind !== 'net') { cpuThinkEl.classList.remove('remote'); return; }
+    const remote = !game.winner && isRemoteBall(game.currentBall);
+    const busy = remote || !!netJob; // 再生が終わって状態を合わせるまでは、自分の番でも打てない
+    behind.cpu = busy;
+    cpuThinkEl.classList.add('remote');
+    cpuThinkEl.hidden = mode !== 'play' || !busy || netGone;
+    if (busy) {
+      const quiet = performance.now() - netHbSeen > NET_QUIET_MS;
+      const waiting = !netJob || netJob.stage === 'after';
+      cpuThinkText.textContent = quiet ? '📡 相手の通信が切れています…'
+        : waiting ? '📡 相手の番…' : '📡 相手が打っています';
+      cpuThinkEl.classList.toggle('thinking', waiting || quiet);
+      cpuMsEl.textContent = '';
+    }
+    // 地図・メニュー・スコアボードなどを開いている間は再生を待つ（戻ると続きから）
+    if (mode !== 'play' || !menuEl.hidden || !scoreboard.hidden || !howtoEl.hidden || netGone) return;
+    const now = performance.now();
+    if (!netJob) {
+      if (!remote || !game.canShoot()) return;
+      const move = netMoveAt(netSeq);
+      if (!move) return; // まだ打っていない
+      netJob = { seq: netSeq, stage: 'start', since: now, move };
+    }
+    const job = netJob;
+    const m = job.move;
+    const ang = Math.atan2(m.vy, m.vx);
+    const power = Math.min(Math.hypot(m.vx, m.vy) / GB.Config.shot.maxSpeed, 1);
+    if (job.stage === 'start') {
+      if (m.k === 'k' && game.balls[m.t]) game.chooseSpark(game.balls[m.t]);
+      job.stage = m.k === 's' && game.entering && Math.abs(m.x - game.currentBall.x) > 0.005 ? 'place' : 'aim';
+      if (job.stage === 'aim') placing = false;
+      return;
+    }
+    if (job.stage === 'place') {
+      // 置き場所まで球を少しずつ動かす（CPU の番と同じ見え方）
+      const b = game.currentBall;
+      const dx = m.x - b.x;
+      const x0 = b.x;
+      if (Math.abs(dx) > 0.005) game.slideStart(Math.sign(dx) * Math.min(Math.abs(dx), 1.5 * frameDt));
+      if (Math.abs(dx) <= 0.005 || b.x === x0) { placing = false; job.stage = 'aim'; job.since = now; }
+      return;
+    }
+    if (job.stage === 'aim') {
+      behind.userAng = ang;
+      const da = behind.cam ? Math.atan2(Math.sin(ang - behind.cam.ang), Math.cos(ang - behind.cam.ang)) : 0;
+      const turned = behind.arrived(game) && Math.abs(da) < 0.01;
+      const cfg = GB.Config.cpu;
+      if (now - job.since < cfg.turnMinMs || (!turned && now - job.since < cfg.turnMaxMs)) return;
+      netOverride = job;
+      behind.cpuFire(power, ang);
+      job.stage = 'fired';
+      job.firedAt = now;
+      return;
+    }
+    if (job.stage === 'fired') {
+      // 振りが終わって打ち、球が止まるのを待つ。振っても打てなかったとき（念のため）は、直接打つ
+      if (netOverride && !behind.swing && now - job.firedAt > 1500) {
+        const L = power * GB.Config.shot.maxDrag;
+        const dx = -Math.cos(ang) * L, dy = -Math.sin(ang) * L;
+        if (game.phase === 'spark') game.spark(dx, dy); else game.shoot(dx, dy);
+        netOverride = null;
+      }
+      if (netOverride || behind.swing || !game.isSettled) return;
+      job.stage = 'after';
+      return;
+    }
+    if (job.stage === 'after') {
+      const done = netMoveAt(job.seq);
+      const after = done && done.after;
+      if (!after) return; // 相手の画面で、まだ止まっていない
+      if (!GB.Net.same(game, after)) GB.Net.applyState(game, after);
+      netSeq = job.seq + 1;
+      netJob = null;
+    }
+  };
+
   // ===== 遊び方（5枚を横にめくる） =====
   // メニューの「遊び方」と「？」の「遊び方を見る」から開く。指で横にめくるか、つぎへ／もどる。
   // 一度開いたら覚えておき、メニューのボタンを目立たせるのをやめる
@@ -1307,7 +1607,7 @@
   const coachEl = document.getElementById('coach');
   let coachDone = localStorage.getItem(COACH_KEY) === 'done';
   game.on('shot', ({ ball }) => {
-    if (coachDone || isCpuBall(ball)) return;
+    if (coachDone || isCpuBall(ball) || isRemoteBall(ball)) return;
     coachDone = true;
     try { localStorage.setItem(COACH_KEY, 'done'); } catch { /* 保存できない端末 */ }
   });
@@ -1403,6 +1703,7 @@
     behind.active = showBehind;
     behind.chase = rollPref === 'chase';
     updateCpu(frameDt);
+    updateNet(frameDt);
     behind.placing = placing && game.entering && game.canShoot();
     placeBar.hidden = !(showBehind && behind.placing && !behind.cpu); // CPU の番は人が置き場所を動かせない
     input.enabled = !showBehind; // 上からの画面では拡大・移動だけできる
