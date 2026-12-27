@@ -1132,8 +1132,27 @@
   const cpuThinkEl = document.getElementById('cpuThink');
   const cpuThinkText = document.getElementById('cpuThinkText');
   const cpuMsEl = document.getElementById('cpuMs');
-  // 今の打つ機会の進み具合：null（まだ）/ { stage: 'think'|'place'|'aim'|'fired', since, frames, plan, firedAt }
+  // 今の打つ機会の進み具合：null（まだ）/ { stage: 'think'|'wait'|'place'|'aim'|'fired', since, frames, plan, firedAt }
   let cpuJob = null;
+  // 考えるのは別の流れ（js/cpu-worker.js）で。考えている間も画面が止まらない。
+  // 作れない・失敗したときは、今までどおりこの場で考える（その間は画面が止まる）
+  let cpuWorker = null;
+  let cpuJobId = 0;
+  try {
+    cpuWorker = new Worker('js/cpu-worker.js');
+    cpuWorker.onmessage = e => {
+      const { id, plan, ms, error } = e.data;
+      const job = cpuJob;
+      if (!job || job.id !== id) return; // 試合をやり直した・番が変わったなどで、もう要らない答え
+      if (error) { console.warn('CPU worker:', error); job.failed = true; return; }
+      job.result = { plan: plan && { ...plan, target: plan.target == null ? null : game.balls[plan.target] }, ms };
+    };
+    cpuWorker.onerror = e => {
+      console.warn('CPU worker を使わずに考えます:', e.message);
+      cpuWorker = null;
+      if (cpuJob && cpuJob.stage === 'wait') cpuJob.failed = true;
+    };
+  } catch { cpuWorker = null; }
   // ⏩ 早送り：押すたびにオン・オフ（覚えておく）。オンなら CPU の番の待ちを縮め、転がり・カメラ・振りを速くする
   const CPU_FAST_KEY = 'gb.cpuFast';
   const cpuFastBtn = document.getElementById('cpuFastBtn');
@@ -1167,14 +1186,27 @@
     const job = cpuJob;
     const cfg = GB.Config.cpu;
 
-    if (job.stage === 'think') {
-      // 「考え中…」が画面に出てから考える（考えている間は画面が止まるため）
+    if (job.stage === 'think' && cpuWorker && !job.sync) {
+      // 別の流れに考えてもらい、答えが来るまで待つ（画面は動いたまま）
+      job.id = ++cpuJobId;
+      job.stage = 'wait';
+      cpuWorker.postMessage({ id: job.id, state: GB.Cpu.pack(game), level: match.level });
+      return;
+    }
+    if (job.stage === 'wait') {
+      if (job.failed) { job.stage = 'think'; job.sync = true; job.frames = 3; return; } // 次のフレームでこの場で考える
+      if (!job.result) return;
+    } else if (job.stage === 'think') {
+      // 「考え中…」が画面に出てから考える（この場で考えている間は画面が止まるため）
       if (++job.frames < 3) return;
-      job.plan = cpu.plan(game, match.level)
+      job.result = { plan: cpu.plan(game, match.level), ms: cpu.lastMs || 0 };
+    }
+    if (job.stage === 'think' || job.stage === 'wait') {
+      job.plan = job.result.plan
         || { type: 'shoot', ang: behind.cam ? behind.cam.ang : 0, power: 0.3, placeX: null, target: null }; // 念のため
       cpuThinkEl.classList.remove('thinking');
       cpuThinkText.textContent = `🤖 CPU（${cfg.levels[match.level].name}）`;
-      if (cfg.showThinkMs) cpuMsEl.textContent = `考えた時間 ${((cpu.lastMs || 0) / 1000).toFixed(2)}秒`;
+      if (cfg.showThinkMs) cpuMsEl.textContent = `考えた時間 ${(job.result.ms / 1000).toFixed(2)}秒`;
       if (job.plan.type === 'spark' && job.plan.target) game.chooseSpark(job.plan.target);
       job.stage = game.entering && job.plan.placeX != null ? 'place' : 'aim';
       if (job.stage === 'aim') placing = false;

@@ -3,7 +3,7 @@
 // つながらないときだけ、保存しておいたファイルで動かす（オフラインでも遊べる）。
 // ファイルを増やしたら PRECACHE に足し、作りを大きく変えたら CACHE の番号を上げる。
 
-const CACHE = 'gateball-v3';
+const CACHE = 'gateball-v4';
 
 const PRECACHE = [
   './',
@@ -16,6 +16,7 @@ const PRECACHE = [
   'js/renderer.js',
   'js/behind.js',
   'js/cpu.js',
+  'js/cpu-worker.js',
   'js/input.js',
   'js/effects.js',
   'js/sound.js',
