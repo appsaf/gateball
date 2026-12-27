@@ -2251,3 +2251,45 @@ body.practice #order, body.practice #score { display: none; }
 #cpuThink.remote #cpuFastBtn { display: none; }
 #cpuThink.remote { padding-right: 14px; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .nt-card, .nt-waiting { animation: none; } }
+
+/* ===== メニューの2ページ（1ページ目：遊び方を選ぶ／2ページ目：その設定） ===== */
+.mn-page { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.mn-page[hidden] { display: none; }
+/* ページの中の項目も上から順に出る（ページを切り替えたときも） */
+.mn-page > * { animation: mn-item 0.3s ease-out backwards; }
+.mn-page > :nth-child(2) { animation-delay: 0.04s; }
+.mn-page > :nth-child(3) { animation-delay: 0.08s; }
+.mn-page > :nth-child(4) { animation-delay: 0.12s; }
+.mn-page > :nth-child(5) { animation-delay: 0.16s; }
+.mn-page > :nth-child(6) { animation-delay: 0.2s; }
+.mn-page > :nth-child(n+7) { animation-delay: 0.24s; }
+/* 1ページ目の大きなボタンは少し高く（3つから選ぶだけなので押しやすく） */
+#mnHome > .mn-main { min-height: 62px; }
+/* 2ページ目の見出し：左に「‹ もどる」、真ん中に遊び方の名前 */
+.mn-setup-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 2px; }
+.mn-setup-head h2 { font-size: 20px; font-weight: 900; color: var(--navy); }
+.mn-setup-back {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid var(--navy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.mn-setup-back:active { transform: translateY(-50%) scale(0.95); }
+/* 遊び方ごとに出す項目（data-kind は main.js が決める） */
+#mnSetup:not([data-kind="cpu"]) .mn-only-cpu,
+#mnSetup[data-kind="net"] .mn-only-local,
+#mnSetup:not([data-kind="net"]) .mn-only-net { display: none; }
+#mnSetup .mn-row { min-height: 44px; }
+#mnStart { margin-top: 6px; }
+.nt-box { display: flex; flex-direction: column; gap: 12px; }
+.nt-box .nt-msg { margin: 0; }

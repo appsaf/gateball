@@ -1085,6 +1085,7 @@
     lvBtns.forEach((b, i) => b.classList.toggle('on', i === menuPref.level));
     sizeBtns.forEach((b, i) => b.classList.toggle('on', i + GB.Config.team.min === menuPref.size));
     timeBtns.forEach(b => b.classList.toggle('on', Number(b.dataset.min) === menuPref.time));
+    document.getElementById('ntCreateInfo').textContent = `作った人が赤（先攻）・1チーム${menuPref.size}個`;
   }
   const playing = () => match && match.kind !== 'practice' && game.startedAt !== null && !game.winner;
   // 振っている途中（まだ球を打っていない）なら取り消す。メニューの裏で打たれないように。
@@ -1102,6 +1103,7 @@
     closeResult();
     stopSwing();
     behind.cancel();
+    showSetup(null); // いつも1ページ目から
     menuEl.hidden = false;
     window.dispatchEvent(new Event('gb-menu-open')); // 初めてなら遊び方を出す（下の「遊び方」が聞く）
   };
@@ -1116,8 +1118,35 @@
       restart(); // 「赤1の番！」が出る
     });
   };
-  document.getElementById('mnPvp').addEventListener('click', () => startMatch({ kind: 'pvp', size: menuPref.size, time: menuPref.time }));
-  document.getElementById('mnCpu').addEventListener('click', () => startMatch({ kind: 'cpu', human: menuPref.human, level: menuPref.level, size: menuPref.size, time: menuPref.time }));
+  // メニューは2ページ：1ページ目で遊び方を選び、2ページ目でその設定だけを決める
+  const mnHome = document.getElementById('mnHome');
+  const mnSetup = document.getElementById('mnSetup');
+  const SETUP = {
+    cpu: { title: 'CPU と対戦', start: 'CPU と対戦をはじめる' },
+    pvp: { title: '1台で2人', start: '1台で2人ではじめる' },
+    net: { title: '通信対戦', start: '' },
+  };
+  let setupKind = null;
+  /** kind：'cpu' | 'pvp' | 'net' なら2ページ目、null なら1ページ目 */
+  const showSetup = kind => {
+    setupKind = kind;
+    mnHome.hidden = !!kind;
+    mnSetup.hidden = !kind;
+    if (kind) {
+      mnSetup.dataset.kind = kind;
+      document.getElementById('mnSetupTitle').textContent = SETUP[kind].title;
+      document.querySelector('#mnStart strong').textContent = SETUP[kind].start;
+      ntMsg('');
+    }
+    menuEl.scrollTop = 0;
+  };
+  for (const [id, kind] of [['mnGoCpu', 'cpu'], ['mnGoPvp', 'pvp'], ['mnGoNet', 'net']]) {
+    document.getElementById(id).addEventListener('click', () => { sound.tap(); showSetup(kind); });
+  }
+  document.getElementById('mnSetupBack').addEventListener('click', () => { sound.tap(); showSetup(null); });
+  document.getElementById('mnStart').addEventListener('click', () => startMatch(setupKind === 'cpu'
+    ? { kind: 'cpu', human: menuPref.human, level: menuPref.level, size: menuPref.size, time: menuPref.time }
+    : { kind: 'pvp', size: menuPref.size, time: menuPref.time }));
   mnBack.addEventListener('click', () => wipe(() => { menuEl.hidden = true; }));
   document.getElementById('resetBtn').addEventListener('click', () => { stopSwing(); wipe(openMenu); });
   document.getElementById('rsMenu').addEventListener('click', () => wipe(openMenu));
@@ -1266,8 +1295,6 @@
   //   止まったら送られた状態と比べて、違えば合わせる（端末ごとの計算のわずかな差で、ずれることがあるため）
   const net = new GB.Net();
   const netDlg = document.getElementById('netDlg');
-  const ntStart = document.getElementById('ntStart');
-  const ntWait = document.getElementById('ntWait');
   const ntMsgEl = document.getElementById('ntMsg');
   const ntCode = document.getElementById('ntCode');
   let netSeq = 0;          // 次の打ち方の番号（両方の端末で同じに数える）
@@ -1301,14 +1328,6 @@
     });
   };
 
-  const openNet = () => {
-    ntStart.hidden = false;
-    ntWait.hidden = true;
-    ntMsg('');
-    document.getElementById('ntCreateInfo').textContent = `作った人が赤（先攻）・1チーム${menuPref.size}個`;
-    netDlg.hidden = false;
-    sound.tap();
-  };
   /** 待っている部屋をやめる（相手がまだ入っていなければ部屋を消す） */
   const cancelWaiting = () => {
     if (!netWaiting) return;
@@ -1317,16 +1336,10 @@
     net.stop();
     net.removeRoom(code);
   };
-  const closeNet = () => { cancelWaiting(); netDlg.hidden = true; };
-  document.getElementById('mnNet').addEventListener('click', openNet);
+  // 待ち画面の「やめる」「×」・外側：部屋をやめてメニューの2ページ目に戻る
+  const closeNet = () => { cancelWaiting(); netDlg.hidden = true; ntMsg(''); };
   document.getElementById('ntClose').addEventListener('click', () => { sound.tap(); closeNet(); });
-  document.getElementById('ntCancel').addEventListener('click', () => {
-    sound.tap();
-    cancelWaiting();
-    ntWait.hidden = true;
-    ntStart.hidden = false;
-    ntMsg('');
-  });
+  document.getElementById('ntCancel').addEventListener('click', () => { sound.tap(); closeNet(); });
   netDlg.addEventListener('click', e => { if (e.target === netDlg) closeNet(); });
 
   document.getElementById('ntCreate').addEventListener('click', async () => {
@@ -1338,8 +1351,7 @@
       const code = await net.createRoom(menuPref.size);
       netWaiting = code;
       document.getElementById('ntShowCode').textContent = code;
-      ntStart.hidden = true;
-      ntWait.hidden = false;
+      netDlg.hidden = false; // 番号を見せて相手を待つ
       ntMsg('');
       await net.listen(code, onNetRoom);
     } catch (e) {
