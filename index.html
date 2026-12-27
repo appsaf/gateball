@@ -129,6 +129,9 @@
       <button class="mn-main" id="mnPvp" type="button">
         <strong>1台で2人</strong><small>番ごとにスマホを渡して対戦</small>
       </button>
+      <button class="mn-main mn-net" id="mnNet" type="button">
+        <strong>通信対戦</strong><small>2台のスマホで、部屋番号でつなぐ</small>
+      </button>
       <section class="mn-cpu" aria-label="CPU と対戦">
         <h2>CPU と対戦</h2>
         <div class="mn-row">
@@ -152,7 +155,35 @@
       </div>
       <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
       <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
-      <p class="credit mn-credit">通信対戦は準備中　BGM:MusMus</p>
+      <p class="credit mn-credit">BGM:MusMus</p>
+    </div>
+  </div>
+
+  <!-- 通信対戦：部屋を作る（6桁の番号を相手に伝える）／番号を入れて入る。main.js が動かす（通信は js/net.js） -->
+  <div id="netDlg" hidden>
+    <div class="nt-card" role="dialog" aria-modal="true" aria-labelledby="ntHead">
+      <div class="ht-top">
+        <h2 id="ntHead">通信対戦</h2>
+        <span class="ht-count"></span>
+        <button class="ht-close" id="ntClose" type="button" aria-label="閉じる">×</button>
+      </div>
+      <!-- はじめ：作るか入るか -->
+      <div class="nt-step" id="ntStart">
+        <p class="nt-note">2台のスマホで対戦します。1人が部屋を作り、もう1人がその番号で入ります。</p>
+        <button class="mn-main" id="ntCreate" type="button"><strong>部屋を作る</strong><small id="ntCreateInfo">作った人が赤（先攻）</small></button>
+        <div class="nt-join">
+          <input id="ntCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="部屋番号（6けた）" aria-label="部屋番号（6けた）">
+          <button class="mn-back" id="ntJoin" type="button">入る</button>
+        </div>
+      </div>
+      <!-- 部屋を作ったあと：番号を見せて、相手を待つ -->
+      <div class="nt-step" id="ntWait" hidden>
+        <p class="nt-note">この番号を相手に伝えてね</p>
+        <p class="nt-code" id="ntShowCode">------</p>
+        <p class="nt-note nt-waiting">相手が入るのを待っています…</p>
+        <button class="mn-back" id="ntCancel" type="button">やめる</button>
+      </div>
+      <p class="nt-msg" id="ntMsg" role="status" aria-live="polite"></p>
     </div>
   </div>
 
@@ -367,6 +398,7 @@
   <script src="js/input.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/net.js"></script>
   <script src="js/main.js"></script>
   <!-- オフラインでも遊べるようにする（Service Worker。https か localhost のときだけ動く） -->
   <script>
