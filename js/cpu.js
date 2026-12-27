@@ -31,12 +31,25 @@ GB.Cpu = class {
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
   }
 
+  /** 強さ（0〜1）→ 転がる距離 (m)。powerFor の逆 */
+  static distFor(power) {
+    const v = power * GB.Config.shot.maxSpeed;
+    return (v * v) / (2 * GB.Config.physics.friction);
+  }
+
+  /** 向きのずれ（度）。遠くへ打つほど大きくなる（ユーザー要望：遠い球は外れやすく） */
+  static angErrAt(err, dist) {
+    const { farErr, farFrom } = GB.Config.cpu;
+    return err * (1 + (farErr || 0) * Math.max(dist - (farFrom ?? 3), 0) / 5);
+  }
+
   /**
-   * 打つときのずれを入れる。向きは angErr°、強さは「転がる距離」が powErr の割合だけずれる
+   * 打つときのずれを入れる。向きは angErr°（遠くへ打つほど大きく）、強さは「転がる距離」が powErr の割合だけずれる
    * （距離は強さの2乗に比例するので、強さには平方根でかける）
    */
   static jitter(a, lv) {
-    const ang = a.ang + GB.Cpu.gauss() * lv.angErr * Math.PI / 180;
+    const err = GB.Cpu.angErrAt(lv.angErr, GB.Cpu.distFor(a.power));
+    const ang = a.ang + GB.Cpu.gauss() * err * Math.PI / 180;
     const k = Math.max(1 + GB.Cpu.gauss() * lv.powErr, 0.2);
     return { ang, power: Math.min(Math.max(a.power * Math.sqrt(k), 0.03), 1) };
   }
@@ -236,32 +249,58 @@ GB.Cpu = class {
     return v;
   }
 
+  /** 誤差関数（当てられる確率の見積もり用。近似式） */
+  static erf(x) {
+    const t = 1 / (1 + 0.3275911 * Math.abs(x));
+    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return x >= 0 ? y : -y;
+  }
+
+  /**
+   * 相手の球 o から、球 b に当てられる確率の見積もり。向きのずれ（遠いほど大きい）で横にずれる幅が、
+   * 球2つ分（中心どうしの距離が直径以内）に入る割合。b のすぐ後ろがライン外なら、外すと相手がアウトになるので狙いにくい
+   */
+  static hitChance(o, b, d) {
+    const gm = GB.Config.cpu.guard;
+    const { width, height } = GB.Config.court;
+    const err = GB.Cpu.angErrAt(gm.threatErr, d) * Math.PI / 180;
+    const sig = Math.max(d * Math.tan(err), 1e-4);
+    let p = GB.Cpu.erf((2 * b.radius) / (sig * Math.SQRT2));
+    const bx = b.x + ((b.x - o.x) / d) * gm.backDist, by = b.y + ((b.y - o.y) / d) * gm.backDist;
+    if (bx < 0 || by < 0 || bx > width || by > height) p *= 1 - gm.lineBack;
+    return p;
+  }
+
   /**
    * すきの値（守り）。味方の球ごとに：
-   * ・先に打つ相手の球が 4m 以内にある（ねらわれる）→ 最大 −8（当てられてアウトにされると、よい位置とアウトで12点くらい損）
-   * ・そうでなく、ライン際（内側 0.5〜1.5m）にある → +1.5（ねらうと相手の球が外へ出やすい）。
-   *   次の目標から 8m より遠いときは 0.5（守ってばかりで進めなくならないように）
-   * ・ラインに近すぎる（0.5m 未満）→ −1（少し当てられただけで外へ出る）
+   * ・次の番までに先に打つ相手の球から、当てられる確率 × 当てられたときの損（アウトにされ、よい位置も失う）を引く。
+   *   一番ねらわれやすい相手の球を重く、ほかの相手の球は少しだけ
+   * ・ライン際（内側 0.4〜1.5m）にある → 少し得（相手が外すとアウトになりやすい）。次の目標から遠いときは少なめ
+   * ・ラインに近すぎる（0.4m 未満）→ 少し損（少し当てられただけで外へ出る）
    */
-  guardValue(s, team, meIndex) {
+  guardValue(s, team, meIndex, lv) {
+    const gm = GB.Config.cpu.guard;
     const { width, height } = GB.Config.court;
     const inCourt = b => b.active && b.nextGate > 0;
     let v = 0;
     for (const b of s.balls) {
       if (b.team !== team || !inCourt(b)) continue;
       const tb = GB.Cpu.turnsUntil(s, b, meIndex);
-      let threat = 0;
+      let worst = 0, sum = 0;
       for (const o of s.balls) {
         if (o.team === team || !inCourt(o) || GB.Cpu.turnsUntil(s, o, meIndex) > tb) continue;
         const d = Math.hypot(o.x - b.x, o.y - b.y);
-        if (d <= 4) threat = Math.max(threat, 8 * Math.exp(-Math.max(d - 1, 0) / 1.5));
+        if (d > gm.reach || d === 0) continue;
+        const t = GB.Cpu.hitChance(o, b, d) * (gm.loss + this.posValue(s, b, lv));
+        worst = Math.max(worst, t);
+        sum += t;
       }
-      if (threat > 0) { v -= threat; continue; }
+      v -= worst + (s.teamSize >= 4 ? 0 : gm.others) * (sum - worst);
       const m = Math.min(b.x, width - b.x, b.y, height - b.y); // 一番近いラインまで
-      if (m < 0.5) v -= 1;
+      if (m < 0.4) v -= 1;
       else if (m <= 1.5) {
         const t = GB.Cpu.targetOf(s, b);
-        v += Math.hypot(b.x - t.x, b.y - t.y) <= 8 ? 1.5 : 0.5;
+        v += gm.lineBonus * (Math.hypot(b.x - t.x, b.y - t.y) <= 8 ? 1 : 0.3);
       }
     }
     return v;
@@ -283,7 +322,13 @@ GB.Cpu = class {
       }
     }
     if (lv.sendIn) v += lv.sendIn * this.sendInValue(s, team, meIndex);
-    if (lv.guard) v += lv.guard * this.guardValue(s, team, meIndex);
+    if (lv.guard) {
+      // 勝っているときは守りを重く、負けているときは攻めを重く（点差 3 点で最大）
+      const other = team === 'red' ? 'white' : 'red';
+      const lead = Math.max(-1, Math.min(1, ((s.scores[team] || 0) - (s.scores[other] || 0)) / 3));
+      const gm = GB.Config.cpu.guard;
+      v += lv.guard * (gm.bySize[s.teamSize] ?? 1) * (1 + gm.lead * lead) * this.guardValue(s, team, meIndex, lv);
+    }
     return v;
   }
 
@@ -370,6 +415,20 @@ GB.Cpu = class {
       if (lv.guard) {
         for (let a = 0; a < 360; a += 30) {
           for (const d of [2, 4, 7]) cands.push({ kind: 'shoot', group: `hold@${placeX}`, ang: a * deg, power: GB.Cpu.powerFor(d), placeX });
+        }
+        // ライン際の安全な場所：今の球の位置と、次のゲートの手前の位置を、4本のラインへ寄せた所（ラインの内側 inset m）
+        const { width, height } = GB.Config.court;
+        const ins = GB.Config.cpu.guard.inset;
+        const ap = GB.Cpu.approachOf(game, me);
+        for (const p of [from, ap]) {
+          for (const [sx, sy] of [[ins, p.y], [width - ins, p.y], [p.x, ins], [p.x, height - ins]]) {
+            const D = Math.hypot(sx - from.x, sy - from.y);
+            if (D < 0.5 || D > 12) continue;
+            const a0 = Math.atan2(sy - from.y, sx - from.x);
+            for (const k of [-1, 0, 1]) {
+              for (const f of [0.9, 1, 1.1]) cands.push({ kind: 'shoot', group: `safe@${placeX}`, ang: a0 + k * 2 * deg, power: GB.Cpu.powerFor(D * f), placeX });
+            }
+          }
         }
       }
       // 当てられる球（タッチ → スパーク）。打ち入れの1打は当てると反則なので狙わない
