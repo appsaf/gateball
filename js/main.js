@@ -582,6 +582,7 @@
     const node = el('div', `ann ${next.kind}`, next.text);
     if (next.sub) node.append(el('small', '', next.sub));
     node.style.setProperty('--ann-ms', `${ms}ms`);
+    node.style.setProperty('--ann-len', [...next.text].length); // 長い題は字を小さくして画面に収める（CSS）
     // うれしい知らせ（ゲート通過・上がり・タッチ・勝ち）は、星が周りへはじける
     if (/^(good|touch|win)$/.test(next.kind)) {
       const n = next.kind === 'win' ? 12 : 8;
@@ -1079,7 +1080,7 @@
     // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ
     const save = !playing() && loadSave();
     const done = practiceDone();
-    document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた（お題1から）' : `お題${done + 1}へ（${done}/${MISSIONS.length}できた）`;
+    document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた！' : `お題 ${done}/${MISSIONS.length}`;
     mnResume.hidden = !save;
     if (save) {
       const g = save.game, m = save.match;

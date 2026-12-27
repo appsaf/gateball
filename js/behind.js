@@ -1731,7 +1731,10 @@ GB.BehindView = class {
       : game.sparkTarget
         ? `左右ドラッグで向き／球から下へ引いて上へはじき、${game.ballName(game.sparkTarget)}を飛ばす`
         : '左右ドラッグで向き／球から下へ引いて、上へはじいて打つ';
-    ctx.font = `700 12px ${GB.Renderer.FONT}`;
+    // 13px（読みやすさの目安）。画面の幅に入らないときだけ小さくする
+    let size = 13;
+    ctx.font = `700 ${size}px ${GB.Renderer.FONT}`;
+    while (size > 10 && ctx.measureText(text).width + 20 > this.W - 12) ctx.font = `700 ${--size}px ${GB.Renderer.FONT}`;
     const w = ctx.measureText(text).width + 20;
     const x = this.W / 2 - w / 2, y = this.H - 34;
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
