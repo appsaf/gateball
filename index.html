@@ -112,54 +112,75 @@
   <div id="menu" hidden>
     <div class="mn-card" role="dialog" aria-labelledby="mnTitle">
       <h1 id="mnTitle"><img class="mn-logo" src="img/title-logo.png" alt="ねらえ！ゲートボール大作戦" width="900" height="545"></h1>
-      <!-- 前に途中でやめた試合があるときだけ出す（番の始まりから続ける） -->
-      <button class="mn-main mn-resume" id="mnResume" type="button" hidden>
-        <strong>続きから</strong><small id="mnResumeInfo"></small>
-      </button>
-      <!-- 1チームの球の数（1台で2人・CPU と対戦の両方で使う。覚えておく） -->
-      <div class="mn-row mn-size">
-        <span class="mn-label">球の数<small>1チーム</small></span>
-        <div class="mn-seg mn-levels" id="mnSize" role="group" aria-label="1チームの球の数"></div>
+      <!-- 1ページ目：遊び方を選ぶ -->
+      <div class="mn-page" id="mnHome">
+        <!-- 前に途中でやめた試合があるときだけ出す（番の始まりから続ける） -->
+        <button class="mn-main mn-resume" id="mnResume" type="button" hidden>
+          <strong>続きから</strong><small id="mnResumeInfo"></small>
+        </button>
+        <button class="mn-main" id="mnGoCpu" type="button">
+          <strong>CPU と対戦</strong><small>強さを5段階から選べる</small>
+        </button>
+        <button class="mn-main" id="mnGoPvp" type="button">
+          <strong>1台で2人</strong><small>番ごとにスマホを渡して対戦</small>
+        </button>
+        <button class="mn-main mn-net" id="mnGoNet" type="button">
+          <strong>通信対戦</strong><small>2台のスマホで、部屋番号でつなぐ</small>
+        </button>
+        <!-- 遊び方と、れんしゅう：お題（6問を順に）と、自由に打つ -->
+        <div class="mn-practice">
+          <button class="mn-sub mn-howto" id="mnHowto" type="button"><strong>遊び方</strong><small>はじめに</small></button>
+          <button class="mn-sub" id="mnMission" type="button"><strong>れんしゅう</strong><small id="mnMissionInfo">お題 0/6</small></button>
+          <button class="mn-sub" id="mnFree" type="button"><strong>れんしゅう</strong><small>自由に打つ</small></button>
+        </div>
+        <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
+        <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
+        <p class="credit mn-credit">BGM:MusMus</p>
       </div>
-      <!-- 試合時間の上限（なし・5〜30分）。時間切れは後攻の番まで打って点数で勝負。上限があると打つまで15秒 -->
-      <div class="mn-row mn-size">
-        <span class="mn-label">時間</span>
-        <div class="mn-seg mn-levels" id="mnTime" role="group" aria-label="試合時間の上限"></div>
-      </div>
-      <button class="mn-main" id="mnPvp" type="button">
-        <strong>1台で2人</strong><small>番ごとにスマホを渡して対戦</small>
-      </button>
-      <button class="mn-main mn-net" id="mnNet" type="button">
-        <strong>通信対戦</strong><small>2台のスマホで、部屋番号でつなぐ</small>
-      </button>
-      <section class="mn-cpu" aria-label="CPU と対戦">
-        <h2>CPU と対戦</h2>
-        <div class="mn-row">
+      <!-- 2ページ目：選んだ遊び方の設定だけ（main.js が data-kind で出し分ける：cpu / pvp / net） -->
+      <div class="mn-page" id="mnSetup" hidden>
+        <div class="mn-setup-head">
+          <button class="mn-setup-back" id="mnSetupBack" type="button" aria-label="もどる">‹ もどる</button>
+          <h2 id="mnSetupTitle">CPU と対戦</h2>
+        </div>
+        <!-- 1チームの球の数（どの遊び方でも使う。覚えておく。通信対戦は部屋を作る人の数） -->
+        <div class="mn-row mn-size">
+          <span class="mn-label">球の数<small>1チーム</small></span>
+          <div class="mn-seg mn-levels" id="mnSize" role="group" aria-label="1チームの球の数"></div>
+        </div>
+        <!-- 試合時間の上限（なし・5〜30分）。時間切れは後攻の番まで打って点数で勝負。上限があると打つまで15秒。通信対戦にはない -->
+        <div class="mn-row mn-size mn-only-local">
+          <span class="mn-label">時間</span>
+          <div class="mn-seg mn-levels" id="mnTime" role="group" aria-label="試合時間の上限"></div>
+        </div>
+        <!-- CPU と対戦だけ：あなたのチームと強さ -->
+        <div class="mn-row mn-only-cpu">
           <span class="mn-label">あなた</span>
           <div class="mn-seg" id="mnTeam" role="group" aria-label="あなたのチーム">
             <button type="button" data-team="red" class="red">赤（先攻）</button>
             <button type="button" data-team="white" class="white">白（後攻）</button>
           </div>
         </div>
-        <div class="mn-row mn-level-row">
+        <div class="mn-row mn-level-row mn-only-cpu">
           <span class="mn-label">強さ</span>
           <div class="mn-seg mn-levels" id="mnLevel" role="group" aria-label="CPU の強さ"></div>
         </div>
-        <button class="mn-main" id="mnCpu" type="button"><strong>CPU と対戦をはじめる</strong></button>
-      </section>
-      <!-- れんしゅう：お題（6問を順に）と、自由に打つ -->
-      <div class="mn-practice">
-        <button class="mn-sub mn-howto" id="mnHowto" type="button"><strong>遊び方</strong><small>はじめに</small></button>
-        <button class="mn-sub" id="mnMission" type="button"><strong>れんしゅう</strong><small id="mnMissionInfo">お題 0/6</small></button>
-        <button class="mn-sub" id="mnFree" type="button"><strong>れんしゅう</strong><small>自由に打つ</small></button>
+        <button class="mn-main mn-only-local" id="mnStart" type="button"><strong>はじめる</strong></button>
+        <!-- 通信対戦だけ：部屋を作る／番号で入る（通信は js/net.js） -->
+        <div class="mn-only-net nt-box">
+          <p class="nt-note">1人が部屋を作り、もう1人がその番号で入ります。</p>
+          <button class="mn-main" id="ntCreate" type="button"><strong>部屋を作る</strong><small id="ntCreateInfo">作った人が赤（先攻）</small></button>
+          <div class="nt-join">
+            <input id="ntCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="部屋番号（6けた）" aria-label="部屋番号（6けた）">
+            <button class="mn-back" id="ntJoin" type="button">入る</button>
+          </div>
+          <p class="nt-msg" id="ntMsg" role="status" aria-live="polite"></p>
+        </div>
       </div>
-      <button class="mn-back" id="mnBack" type="button" hidden>試合にもどる</button>
-      <button class="mn-title-btn" id="mnTitleBtn" type="button">タイトルへ</button>
-      <p class="credit mn-credit">BGM:MusMus</p>
     </div>
   </div>
 
-  <!-- 通信対戦：部屋を作る（6桁の番号を相手に伝える）／番号を入れて入る。main.js が動かす（通信は js/net.js） -->
+  <!-- 通信対戦：部屋を作ったあと、6桁の番号を見せて相手を待つ（作る・入るはメニューの2ページ目）。main.js が動かす -->
   <div id="netDlg" hidden>
     <div class="nt-card" role="dialog" aria-modal="true" aria-labelledby="ntHead">
       <div class="ht-top">
@@ -167,23 +188,13 @@
         <span class="ht-count"></span>
         <button class="ht-close" id="ntClose" type="button" aria-label="閉じる">×</button>
       </div>
-      <!-- はじめ：作るか入るか -->
-      <div class="nt-step" id="ntStart">
-        <p class="nt-note">2台のスマホで対戦します。1人が部屋を作り、もう1人がその番号で入ります。</p>
-        <button class="mn-main" id="ntCreate" type="button"><strong>部屋を作る</strong><small id="ntCreateInfo">作った人が赤（先攻）</small></button>
-        <div class="nt-join">
-          <input id="ntCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="部屋番号（6けた）" aria-label="部屋番号（6けた）">
-          <button class="mn-back" id="ntJoin" type="button">入る</button>
-        </div>
-      </div>
       <!-- 部屋を作ったあと：番号を見せて、相手を待つ -->
-      <div class="nt-step" id="ntWait" hidden>
+      <div class="nt-step" id="ntWait">
         <p class="nt-note">この番号を相手に伝えてね</p>
         <p class="nt-code" id="ntShowCode">------</p>
         <p class="nt-note nt-waiting">相手が入るのを待っています…</p>
         <button class="mn-back" id="ntCancel" type="button">やめる</button>
       </div>
-      <p class="nt-msg" id="ntMsg" role="status" aria-live="polite"></p>
     </div>
   </div>
 
