@@ -48,14 +48,21 @@ GB.Renderer = class {
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(rect.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.dpr = dpr;
 
     const { width, height, outfield } = GB.Config.court;
     const pad = outfield + 0.3; // 外野＋少しの余白
     const totalW = width + pad * 2;
     const totalH = height + pad * 2;
-    this.baseScale = Math.min(rect.width / totalW, rect.height / totalH);
     this.viewW = rect.width;
     this.viewH = rect.height;
+    // 縦長の画面では、横長のコートを90°回して大きく描く（allowRotate を立てた Renderer だけ。ミニマップは回さない）。
+    // 回すときは、コートの +x を画面の下、+y を画面の左へ向ける（スタートエリアが画面の下に来る）。
+    // vW / vH は回した後の「仮の画面」の幅と高さ。wx / wy・offset はこの仮の画面の座標
+    this.rot = !!this.allowRotate && rect.height > rect.width;
+    this.vW = this.rot ? rect.height : rect.width;
+    this.vH = this.rot ? rect.width : rect.height;
+    this.baseScale = Math.min(this.vW / totalW, this.vH / totalH);
     this.updateTransform();
   }
 
@@ -66,24 +73,26 @@ GB.Renderer = class {
     this.camX = Math.min(Math.max(this.camX, -outfield), width + outfield);
     this.camY = Math.min(Math.max(this.camY, -outfield), height + outfield);
     this.scale = this.baseScale * this.zoom;
-    this.offsetX = this.viewW / 2 - this.camX * this.scale;
-    this.offsetY = this.viewH / 2 - this.camY * this.scale;
+    this.offsetX = this.vW / 2 - this.camX * this.scale;
+    this.offsetY = this.vH / 2 - this.camY * this.scale;
   }
 
   /** 画面上の点 (sx, sy) を固定したまま factor 倍に拡大・縮小 */
   zoomAt(sx, sy, factor) {
     const { minZoom, maxZoom } = GB.Config.view;
     const before = this.screenToWorld(sx, sy);
+    ({ x: sx, y: sy } = this.toVirtual(sx, sy));
     this.zoom = Math.min(Math.max(this.zoom * factor, minZoom), maxZoom);
     this.scale = this.baseScale * this.zoom;
     // before が同じ画面位置に来るようカメラを合わせる
-    this.camX = before.x - (sx - this.viewW / 2) / this.scale;
-    this.camY = before.y - (sy - this.viewH / 2) / this.scale;
+    this.camX = before.x - (sx - this.vW / 2) / this.scale;
+    this.camY = before.y - (sy - this.vH / 2) / this.scale;
     this.updateTransform();
   }
 
   /** 画面上で (dx, dy) px だけ表示をずらす */
   panBy(dx, dy) {
+    if (this.rot) [dx, dy] = [dy, -dx]; // 画面のずれを、回した仮の画面のずれに直す
     this.camX -= dx / this.scale;
     this.camY -= dy / this.scale;
     this.updateTransform();
@@ -97,7 +106,13 @@ GB.Renderer = class {
     this.updateTransform();
   }
 
+  /** 本当の画面の点 → 回した仮の画面の点（回していなければそのまま） */
+  toVirtual(px, py) {
+    return this.rot ? { x: py, y: this.viewW - px } : { x: px, y: py };
+  }
+
   screenToWorld(px, py) {
+    ({ x: px, y: py } = this.toVirtual(px, py));
     return {
       x: (px - this.offsetX) / this.scale,
       y: (py - this.offsetY) / this.scale,
@@ -105,13 +120,37 @@ GB.Renderer = class {
   }
 
   worldToScreen(x, y) {
-    return { x: this.wx(x), y: this.wy(y) };
+    return this.rot ? { x: this.viewW - this.wy(y), y: this.wx(x) } : { x: this.wx(x), y: this.wy(y) };
+  }
+
+  /** 演出用：コートの点 (x, y) と高さ z (m) を、本当の画面の点へ（高さは画面の上へ少しずらす） */
+  project(x, y, z) {
+    const p = this.worldToScreen(x, y);
+    return { x: p.x, y: p.y - z * this.scale * 0.5, k: this.scale };
+  }
+
+  /** 字を書く。回して描いているときは、字だけ回し戻して読める向きにする */
+  text(str, x, y, stroke) {
+    const ctx = this.ctx;
+    if (!this.rot) { if (stroke) ctx.strokeText(str, x, y); else ctx.fillText(str, x, y); return; }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-Math.PI / 2);
+    if (stroke) ctx.strokeText(str, 0, 0); else ctx.fillText(str, 0, 0);
+    ctx.restore();
+  }
+
+  /** 1枚描く。回すときは、描く間だけ仮の画面を90°回して貼る */
+  draw(game) {
+    const d = this.dpr || 1;
+    if (this.rot) this.ctx.setTransform(0, d, -d, 0, d * this.viewW, 0);
+    try { this.drawScene(game); } finally { if (this.rot) this.ctx.setTransform(d, 0, 0, d, 0, 0); }
   }
 
   wx(x) { return this.offsetX + x * this.scale; }
   wy(y) { return this.offsetY + y * this.scale; }
 
-  draw(game) {
+  drawScene(game) {
     const ctx = this.ctx;
     const s = this.scale;
     const { width, height, outfield, lineWidth } = GB.Config.court;
@@ -119,7 +158,7 @@ GB.Renderer = class {
 
     // 背景（場外）：後ろからの視点と同じく、まわりは海
     ctx.fillStyle = '#2aa7d6';
-    ctx.fillRect(0, 0, this.viewW, this.viewH);
+    ctx.fillRect(0, 0, this.vW, this.vH);
 
     // 白い砂浜（外野の線から BEACH m）と浅瀬・波打ち際の泡、低い花の植え込み、ヤシの木
     const beach = GB.BehindView.BEACH, hedge = outfield + 2.0;
@@ -351,7 +390,7 @@ GB.Renderer = class {
     ctx.font = `900 ${fs}px ${GB.Renderer.FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(g.index + 1), lx, ly + 1);
+    this.text(String(g.index + 1), lx, ly + 1);
   }
 
   drawPole(p, active) {
@@ -446,7 +485,7 @@ GB.Renderer = class {
       // 十分大きいときは球の中に番号
       ctx.fillStyle = b.textColor || '#fff';
       ctx.font = `800 ${Math.round(r * 1.1)}px ${GB.Renderer.FONT}`;
-      ctx.fillText(b.label, x, y + 1);
+      this.text(b.label, x, y + 1);
     } else {
       // 小さいときは球の右上に、球の色の番号（黒い縁取りで読みやすく）
       const lx = x + r + 6;
@@ -455,9 +494,9 @@ GB.Renderer = class {
       ctx.lineWidth = 3;
       ctx.lineJoin = 'round';
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-      ctx.strokeText(b.label, lx, ly);
+      this.text(b.label, lx, ly, true);
       ctx.fillStyle = b.color;
-      ctx.fillText(b.label, lx, ly);
+      this.text(b.label, lx, ly);
     }
   }
 
