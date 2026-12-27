@@ -1239,6 +1239,36 @@
     if (job.stage === 'fired' && !behind.swing && now - job.firedAt > 1500) cpuJob = null;
   };
 
+  // ===== 初めて打つときの指の案内 =====
+  // 人が打てるときに、球の上で「下へ引く → 上へはじく」を指の絵で繰り返して見せる。
+  // 人が1回打てたら出さない（覚えておく）。「？」の「指の案内をもう一度」で戻せる
+  const COACH_KEY = 'gb.coach';
+  const coachEl = document.getElementById('coach');
+  let coachDone = localStorage.getItem(COACH_KEY) === 'done';
+  game.on('shot', ({ ball }) => {
+    if (coachDone || isCpuBall(ball)) return;
+    coachDone = true;
+    try { localStorage.setItem(COACH_KEY, 'done'); } catch { /* 保存できない端末 */ }
+  });
+  document.getElementById('coachAgainBtn').addEventListener('click', () => {
+    coachDone = false;
+    try { localStorage.removeItem(COACH_KEY); } catch { /* 保存できない端末 */ }
+    setHelp(false);
+    sound.tap();
+  });
+  const updateCoach = showBehind => {
+    const bs = behind.ballScreen;
+    // 触っている間・振っている間・知らせやカードが出ている間は消す（指の操作のじゃまをしない）
+    const show = !coachDone && showBehind && !!bs && !behind.cpu && !behind.placing && !behind.picking
+      && !behind.drag && !behind.swing && game.canShoot() && behind.arrived(game)
+      && menuEl.hidden && scoreboard.hidden && handoffEl.hidden && !annTimer;
+    coachEl.hidden = !show;
+    if (show) {
+      coachEl.style.left = `${bs.x}px`;
+      coachEl.style.top = `${bs.y}px`;
+    }
+  };
+
   // 固定タイムステップのゲームループ
   const dt = GB.Config.physics.fixedDt;
   let last = performance.now();
@@ -1320,6 +1350,7 @@
     updateAimUi(showBehind);
     if (showBehind) behind.draw(game);
     else renderer.draw(game);
+    updateCoach(showBehind);
     // 演出は今の視点の上に重ねる（後ろからは遠近をつけ、上からは高さを少し上へずらして見せる）
     effects.draw(renderer.ctx, showBehind
       ? (x, y, z) => { const p = behind.project(x, y, z); return p && { x: p.x, y: p.y, k: behind.focal / p.d }; }
