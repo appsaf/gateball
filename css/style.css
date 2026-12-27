@@ -1573,6 +1573,26 @@ button:active:not(:disabled) { scale: 0.94; transition-duration: 0.05s; }
   font-weight: 900;
 }
 .rs-sub[hidden] { display: none; }
+/* 勝ち★：勝ったら大きな★がポンと出る。負けたら今までの最高を小さく */
+.rs-stars { margin: 8px 0 0; }
+.rs-stars[hidden] { display: none; }
+.rs-stars-head { font-size: 12px; font-weight: 900; color: var(--text-sub, #5a6485); }
+.rs-stars.new .rs-stars-head { color: #e8484d; }
+.rs-stars-row { display: flex; justify-content: center; gap: 4px; line-height: 1; }
+.rs-star {
+  font-size: 22px;
+  color: #d5d9e5;
+  -webkit-text-stroke: 1.5px #13235b;
+}
+.rs-star.on { color: #ffd23f; }
+.rs-stars.won .rs-star { font-size: 40px; }
+.rs-stars.won .rs-star.on { animation: rs-star 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
+@keyframes rs-star {
+  from { transform: scale(0) rotate(-60deg); }
+  to { transform: scale(1) rotate(0); }
+}
+.rs-stars-note { margin-top: 2px; font-size: 12px; font-weight: 800; color: var(--text-sub, #5a6485); }
+.rs-stars-note:empty { display: none; }
 /* 大きな得点「赤 15 − 10 白」 */
 .rs-score {
   display: flex;

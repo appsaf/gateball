@@ -431,6 +431,66 @@
   scoreboard.addEventListener('click', e => { if (e.target === scoreboard) closeScoreboard(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeScoreboard(); });
 
+  // ===== 勝ち★ =====
+  // CPU と対戦で人が勝ったら、点差で★1〜3（config.stars）。強さ×球の数ごとに一番よかった★を覚える
+  const STARS_KEY = 'gb.stars';
+  const loadStars = () => { try { return JSON.parse(localStorage.getItem(STARS_KEY) || '{}') || {}; } catch { return {}; } };
+  const starKey = m => `${m.level}-${m.size || game.balls.length / 2}`;
+  /** この試合の★（0 = ★なし：負け・引き分け） */
+  const starsOf = (mine, theirs, byTime) => {
+    const { two, three } = GB.Config.stars;
+    if (byTime) return 1;
+    if (theirs === 0 || mine >= three * theirs) return 3;
+    return mine >= two * theirs ? 2 : 1;
+  };
+  let starResult = null; // 試合ごと：{ got, best, isNew, label }（CPU と対戦のときだけ）
+  game.on('win', ({ team }) => {
+    starResult = null;
+    if (!match || match.kind !== 'cpu') return;
+    const all = loadStars();
+    const key = starKey(match);
+    const before = all[key] || 0;
+    const won = team === match.human;
+    const other = match.human === 'red' ? 'white' : 'red';
+    const got = won ? starsOf(game.scores[match.human], game.scores[other], game.byTime) : 0;
+    if (got > before) {
+      all[key] = got;
+      try { localStorage.setItem(STARS_KEY, JSON.stringify(all)); } catch { /* 保存できない端末 */ }
+    }
+    const lv = GB.Config.cpu.levels[match.level] || GB.Config.cpu.levels[0];
+    starResult = { got, best: Math.max(before, got), isNew: got > before, byTime: !!game.byTime, label: `${lv.name}・${match.size || game.balls.length / 2}個` };
+  });
+  const showStars = () => {
+    const box = document.getElementById('rsStars');
+    box.hidden = !starResult;
+    if (!starResult) return;
+    const { got, best, isNew, byTime, label } = starResult;
+    const { two, three } = GB.Config.stars;
+    const n = got || best; // 勝ったらこの試合の★、負けたら今までの最高
+    document.getElementById('rsStarsHead').textContent = got
+      ? `CPU（${label}）${isNew ? '　新記録！' : ''}`
+      : `CPU（${label}）の最高記録`;
+    box.classList.toggle('won', !!got);
+    box.classList.toggle('new', isNew);
+    const row = document.getElementById('rsStarsRow');
+    row.replaceChildren(...[0, 1, 2].map(i => {
+      const s = document.createElement('span');
+      s.className = `rs-star${i < n ? ' on' : ''}`;
+      s.textContent = '★';
+      s.style.animationDelay = `${0.5 + i * 0.25}s`;
+      return s;
+    }));
+    box.setAttribute('aria-label', `★${n}つ`);
+    // 次の★の条件
+    let note = '';
+    if (got && byTime && best < 3) note = '★2・★3 は全球上がりで勝ったときだけ';
+    else if (n < 2) note = `★2 は相手の点の${two}倍以上で勝つ`;
+    else if (n < 3) note = `★3 は相手の点の${three}倍以上（または相手0点）で勝つ`;
+    else note = got ? 'パーフェクト！' : '';
+    if (!got && !best) note = '勝つと★がもらえるよ';
+    document.getElementById('rsStarsNote').textContent = note;
+  };
+
   // 試合終了の結果画面：勝ったチーム・大きな得点・球ごとの得点・試合時間
   const resultEl = document.getElementById('result');
   const openResult = () => {
@@ -448,6 +508,7 @@
         ? (win === match.human ? 'あなたの勝ち！ おめでとう！' : 'ざんねん… もう一度ちょうせんしよう！')
         : 'おめでとう！');
     sub.hidden = false;
+    showStars();
     for (const team of ['red', 'white']) {
       const big = document.getElementById(team === 'red' ? 'rsRed' : 'rsWhite');
       big.textContent = String(game.scores[team]);
