@@ -1953,3 +1953,9 @@ body {
 .pc-btns #pcNext { background: linear-gradient(#ffd23f, #ffb300); color: #5a2d00; }
 /* 練習中は打順の並びと得点を出さない（球は赤1だけ） */
 body.practice #order, body.practice #score { display: none; }
+
+/* 手助けの切り替え（あり／少なめ／なし） */
+.help-assist { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 8px; padding-top: 2px; border-top: 1px solid #e4e9e5; }
+.help-assist-label { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
+.help-assist .help-option { border-top: none; margin-top: 6px; padding-top: 0; }
+.help-assist-note { margin: 4px 0 0; font-size: 11px; color: var(--muted, #6b7a70); }
