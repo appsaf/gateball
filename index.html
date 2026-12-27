@@ -29,6 +29,10 @@
         <li><b>継続打撃</b>ゲート通過・タッチのあとは、もう1回打てる</li>
         <li><b>勝ち</b>チームの球が全部、第1〜第3ゲートを通って、ポールに当てる（上がり）</li>
       </ul>
+      <!-- チュートリアルを見直す -->
+      <div class="help-links">
+        <button id="coachAgainBtn" type="button">指の案内をもう一度</button>
+      </div>
       <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
       <label class="help-option"><input type="checkbox" id="handoffToggle" checked> 番が変わったら「渡してね」画面を出す</label>
       <!-- 手助けの量（覚えておく）。少なめ：距離・はじきの数字を消す／なし：さらに向きのずれが大きい -->
@@ -72,6 +76,12 @@
     <button id="aimTag" type="button" hidden></button>
     <!-- CPU の番：「考え中…」と、考えた時間（スマホでの速さの確かめ用）。main.js が出す -->
     <div id="cpuThink" hidden><span class="cpu-col" aria-live="polite"><span id="cpuThinkText">🤖 CPU 考え中…</span><small id="cpuMs"></small></span><button id="cpuFastBtn" type="button" aria-pressed="false" aria-label="CPU の番を早送り">⏩</button></div>
+    <!-- 初めて打つときの指の案内（球の上で「下へ引く → 上へはじく」を繰り返して見せる）。1回打てたら消える。main.js が出す -->
+    <div id="coach" hidden aria-live="polite">
+      <div class="coach-path" aria-hidden="true"><span class="coach-down"></span><span class="coach-up"></span></div>
+      <div class="coach-finger" aria-hidden="true">👆</div>
+      <p class="coach-text"><b>① 球から下へ引いて</b><b>② 上へシュッ！とはじく</b></p>
+    </div>
     <!-- 強さの段階（ちょっと／ふつう／つよい）。中身は main.js が作る -->
     <div id="levelBar" role="group" aria-label="強さの段階" hidden></div>
     <!-- 試合終了：勝敗の札と「もう一度」 -->
