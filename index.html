@@ -181,6 +181,16 @@
   </div>
 
   <!-- 通信対戦：部屋を作ったあと、6桁の番号を見せて相手を待つ（作る・入るはメニューの2ページ目）。main.js が動かす -->
+  <!-- 確かめるカード（試合の途中で新しい試合・れんしゅうを始めるとき）。main.js の askConfirm が出す -->
+  <div id="askDlg" hidden>
+    <div class="nt-card" role="alertdialog" aria-modal="true" aria-labelledby="askText">
+      <div class="nt-step">
+        <p class="nt-note" id="askText"></p>
+        <button class="mn-main" id="askYes" type="button"><strong id="askYesLabel">はじめる</strong></button>
+        <button class="mn-back" id="askNo" type="button">やめる</button>
+      </div>
+    </div>
+  </div>
   <div id="netDlg" hidden>
     <div class="nt-card" role="dialog" aria-modal="true" aria-labelledby="ntHead">
       <div class="ht-top">
