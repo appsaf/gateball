@@ -682,22 +682,22 @@ body {
   filter: drop-shadow(0 0 1px var(--navy));
   animation: coach-up 2.4s ease-in-out infinite;
 }
+/* 吹き出しは球の上、右寄り（キャラは球の左に立つので、頭や顔を隠さないように） */
 #coach .coach-text {
   position: absolute;
-  left: 0;
+  left: -22px;
   bottom: 84px;
-  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin: 0;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border: 2.5px solid var(--navy);
   border-radius: 14px;
   background: #fff;
   color: var(--navy);
   font-family: var(--pop-font);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.35;
   white-space: nowrap;
   box-shadow: var(--pop-shadow);
@@ -2143,9 +2143,9 @@ body.practice #order, body.practice #score { display: none; }
   padding: 8px 18px 4px;
 }
 .ht-page h3 { margin-bottom: 6px; font-size: 17px; font-weight: 900; }
-.ht-page p { margin-top: 6px; font-family: system-ui, -apple-system, "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", sans-serif; font-size: 14px; font-weight: 600; line-height: 1.6; color: var(--text); }
+.ht-page p { margin-top: 6px; font-family: system-ui, -apple-system, "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", sans-serif; font-size: 16px; font-weight: 600; line-height: 1.55; color: var(--text); }
 .ht-page p b { color: var(--navy); font-weight: 900; background: linear-gradient(transparent 62%, rgba(255, 210, 63, 0.7) 62%); }
-.ht-fig { display: block; width: 100%; max-height: 34vh; }
+.ht-fig { display: block; width: 100%; max-height: 27vh; }
 /* 絵の部品 */
 .ht-fig text { font-family: var(--pop-font); font-weight: 900; }
 .f-out { fill: #8fd17a; }
