@@ -10,6 +10,7 @@ GB.BehindView = class {
     this.r = renderer; // ctx・画面サイズは上からの描画と共有する
     this.ctx = renderer.ctx;
     this.game = game;
+    this.assist = 'on';   // 手助け：'on' あり／'less' 少なめ（距離・はじきの数字を出さない）／'off' なし（さらに向きのずれ2倍）。main が決める
     this.cam = null;      // { x, y, ang }：球の位置と見ている向き（ラジアン）
     this.active = false;  // この視点で操作を受け付けるか（main が毎フレーム決める）
     this.userAng = null;  // 左右のドラッグで決めた向き（null = 次の目標を向く）
@@ -185,7 +186,7 @@ GB.BehindView = class {
     const speed = Math.hypot(vx, vy);
     const k = Math.max(-1, Math.min(1, (speed - cfg.flickIdealSpeed) / cfg.flickRange));
     const tilt = Math.atan2(vx, -vy);                    // まっすぐ上からの傾き（右が正）
-    return { pull, bonus: k * cfg.flickBonus, err: tilt * cfg.flickErrorScale };
+    return { pull, bonus: k * cfg.flickBonus, err: tilt * cfg.flickErrorScale * (cfg.assistErrorScale[this.assist] ?? 1) };
   }
 
   /** 引いた長さの割合から、転がる距離の目安 (m)。bonus は ±の割合、maxDist は一番強く引いたときの距離 */
@@ -1068,12 +1069,14 @@ GB.BehindView = class {
       ctx.globalAlpha = sameLevel ? 1 : 0.5;
       ctx.fillStyle = '#3c4a40';
       ctx.fillRect(x - 6, ly - 1, w + 12, 2);
-      // 線の左に「前 約5.5m」
+      // 線の左に「前 約5.5m」（手助けが「あり」のときだけ）
+      if (this.assist === 'on') {
       ctx.font = `700 10px ${GB.Renderer.FONT}`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       const d = shot.dist;
       ctx.fillText(`前 約${d < 1 ? `${Math.round(d * 100)}cm` : `${d.toFixed(1)}m`}`, x - 9, ly);
+      }
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = '#3c4a40';
@@ -1082,7 +1085,7 @@ GB.BehindView = class {
     ctx.textBaseline = 'top';
     const cx = x + w / 2 - 14;
     ctx.fillText(now > 0 || !shot ? '強さ' : '前の1打', cx, y + h + 8);
-    if (shot && sameLevel) {
+    if (shot && sameLevel && this.assist === 'on') { // 打った後の数字も「あり」のときだけ
       const pct = Math.round(shot.bonus * 100);
       ctx.fillText(pct === 0 ? 'はじき:ちょうど' : `はじき:${pct > 0 ? '強め+' : '弱め'}${pct}%`, cx, y + h + 24);
       const deg = (shot.err * 180) / Math.PI;

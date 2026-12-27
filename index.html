@@ -31,6 +31,14 @@
       </ul>
       <!-- 1台を2人で回すときの「渡してね」画面の切り替え（覚えておく） -->
       <label class="help-option"><input type="checkbox" id="handoffToggle" checked> 番が変わったら「渡してね」画面を出す</label>
+      <!-- 手助けの量（覚えておく）。少なめ：距離・はじきの数字を消す／なし：さらに向きのずれが大きい -->
+      <div class="help-assist" role="radiogroup" aria-label="手助け">
+        <span class="help-assist-label">手助け</span>
+        <label class="help-option"><input type="radio" name="assist" value="on" checked> あり</label>
+        <label class="help-option"><input type="radio" name="assist" value="less"> 少なめ</label>
+        <label class="help-option"><input type="radio" name="assist" value="off"> なし</label>
+      </div>
+      <p class="help-assist-note" id="assistNote"></p>
       <!-- 音の切り替え（覚えておく）。上の 🔊 ボタンは全部まとめて消す -->
       <div class="help-sound">
         <label class="help-option"><input type="checkbox" id="bgmToggle" checked> BGM</label>
