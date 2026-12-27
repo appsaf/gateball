@@ -817,6 +817,22 @@
   const MENU_KEY = 'gb.menu';
   const menuEl = document.getElementById('menu');
   const mnBack = document.getElementById('mnBack');
+  // 確かめるカード（window.confirm の代わりに、ゲームの見た目で聞く）。「はい」のボタンで yes() を呼ぶ
+  const askDlg = document.getElementById('askDlg');
+  let askYesFn = null;
+  const askConfirm = (html, yesLabel, yes) => {
+    document.getElementById('askText').innerHTML = html;
+    document.getElementById('askYesLabel').textContent = yesLabel;
+    askYesFn = yes;
+    askDlg.hidden = false;
+  };
+  document.getElementById('askYes').addEventListener('click', () => {
+    askDlg.hidden = true;
+    const f = askYesFn;
+    askYesFn = null;
+    if (f) f();
+  });
+  document.getElementById('askNo').addEventListener('click', () => { askDlg.hidden = true; askYesFn = null; });
   const cpuLevels = GB.Config.cpu.levels;
   const menuPref = (() => {
     const T = GB.Config.team;
@@ -1007,7 +1023,7 @@
       menuEl.hidden = true;
       setupPractice();
     };
-    if (playing() && !window.confirm('れんしゅうを始めますか？\n（今の試合は消えます）')) return;
+    if (playing()) { askConfirm('れんしゅうを始めますか？<br>今の試合は消えます', 'れんしゅうを始める', () => wipe(go)); return; }
     wipe(go);
   };
   // 次にやるお題から。全部できていたらお題1から
@@ -1077,8 +1093,9 @@
   };
 
   function refreshMenu() {
-    // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ
-    const save = !playing() && loadSave();
+    // 「続きから」は、いま途中の試合がなく（「試合にもどる」が出ないとき）、保存があるときだけ。
+    // 1打目の前でも「試合にもどる」は出るので、そのときも出さない（2つ並ぶと迷う）
+    const save = !(match && match.kind !== 'practice' && !game.winner) && loadSave();
     const done = practiceDone();
     document.getElementById('mnMissionInfo').textContent = done >= MISSIONS.length ? '全部できた！' : `お題 ${done}/${MISSIONS.length}`;
     mnResume.hidden = !save;
@@ -1104,6 +1121,7 @@
     [...teamBtns, ...lvBtns, ...sizeBtns, ...timeBtns].forEach(b => b.classList.remove('pick')); // 光る途中で閉じたときの残り
     // 試合の途中なら「試合にもどる」（1打目の前でも、置き場所や狙いを決めた所へ戻れるように）
     mnBack.hidden = !(match && !game.winner);
+    mnBack.textContent = match && match.kind === 'practice' ? 'れんしゅうにもどる' : '試合にもどる';
     setHelp(false);
     closeScoreboard();
     closeResult();
@@ -1114,9 +1132,12 @@
     window.dispatchEvent(new Event('gb-menu-open')); // 初めてなら遊び方を出す（下の「遊び方」が聞く）
   };
   /** ready：試合を始め直した直後に呼ぶ（通信対戦に戻るとき、部屋の状態に合わせるため） */
-  const startMatch = (m, ready) => {
+  const startMatch = (m, ready, sure = false) => {
     // 試合の途中で新しい試合を始めるときだけ確かめる（押し間違えで試合が消えないように）
-    if (playing() && !window.confirm('新しい試合を始めますか？\n（今の試合は消えます）')) return;
+    if (!sure && playing()) {
+      askConfirm('新しい試合を始めますか？<br>今の試合は消えます', '新しい試合を始める', () => startMatch(m, ready, true));
+      return;
+    }
     wipe(() => {
       // 通信対戦の部屋から抜ける（同じ部屋で始め直すときを除く）
       if (match && match.kind === 'net' && match.code !== m.code) netEnd(match);
