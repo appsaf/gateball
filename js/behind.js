@@ -29,6 +29,7 @@ GB.BehindView = class {
     this.needPick = true; // 打てる状態になったら、狙いを選ぶカードを出すか（打つ機会ごとに true）
     this.picking = false; // 狙いを選ぶカードが開いている間（main が決める）。この間は画面を触っても打たない
     this.baseShift = 0;   // 縦画面のときに画面全体を上へずらす量（px。setup が決める）
+    this.topSafe = 0;     // 上に札（練習のカードなど）があるとき、狙う先をこの高さ (px) より下に見せる。main.js が決める
     this.yShift = 0;      // 画面全体を上下にずらす量（px）。カードが開いている間は上へずらし、球と人がカードに隠れないようにする
     this.level = GB.Config.shot.levels.length - 1; // 強さの段階（config shot.levels の番号）
     this.cpu = false;     // CPU の番か（main が毎フレーム決める）。この間は人の操作を受け付けない
@@ -379,7 +380,19 @@ GB.BehindView = class {
   update(game, dt) {
     if (!this.active) this.cancel();
     // カードが開いている間は、画面を上へずらす（なめらかに）
-    const wantShift = this.picking ? -(this.H || 0) * GB.Config.view.behind.pickShift : 0;
+    // ただし狙う先（ゲートなど）が画面の上に隠れない所まで（pickTop px より下に残す）
+    // 練習のカードなど上に札が出ているときは（topSafe px）、狙う先がその下に見えるよう少し下げる
+    const { pickShift, pickTop, safeDownMax } = GB.Config.view.behind;
+    let wantShift = 0, top = this.topSafe || 0;
+    if (this.picking) { wantShift = -(this.H || 0) * pickShift; top = Math.max(top, pickTop); }
+    if (top > 0 && this.focal && !game.balls.some(b => b.moving)) {
+      const t = this.aimPoint(game);
+      const c = t && this.toCam(t.x, t.y, 0);
+      if (c && c.d > 0.1) {
+        const y0 = this.toScreen(c).y - this.yShift; // ずらさないときの高さ
+        wantShift = Math.min((this.H || 0) * safeDownMax, Math.max(wantShift, top - y0));
+      }
+    }
     this.yShift += (wantShift - this.yShift) * Math.min(1, dt * 8);
     // スティックの振り：振り下ろし終わったら打ち、振り抜き終わったら終わる
     const s = this.swing;
@@ -1079,12 +1092,18 @@ GB.BehindView = class {
       }
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = '#3c4a40';
-    ctx.font = `700 11px ${GB.Renderer.FONT}`;
+    ctx.fillStyle = '#13235b';
+    ctx.font = `800 13px ${GB.Renderer.FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     const cx = x + w / 2 - 14;
-    ctx.fillText(now > 0 || !shot ? '強さ' : '前の1打', cx, y + h + 8);
+    const label = now > 0 || !shot ? '強さ' : '前の1打';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'; // 芝の上でも読めるよう白いふち
+    ctx.strokeText(label, cx, y + h + 8);
+    ctx.fillText(label, cx, y + h + 8);
+    ctx.font = `700 12px ${GB.Renderer.FONT}`;
     if (shot && sameLevel && this.assist === 'on') { // 打った後の数字も「あり」のときだけ
       const pct = Math.round(shot.bonus * 100);
       ctx.fillText(pct === 0 ? 'はじき:ちょうど' : `はじき:${pct > 0 ? '強め+' : '弱め'}${pct}%`, cx, y + h + 24);
