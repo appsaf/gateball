@@ -1959,3 +1959,16 @@ body.practice #order, body.practice #score { display: none; }
 .help-assist-label { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
 .help-assist .help-option { border-top: none; margin-top: 6px; padding-top: 0; }
 .help-assist-note { margin: 4px 0 0; font-size: 11px; color: var(--muted, #6b7a70); }
+
+/* 狭い画面の直し：強さボタン・？と🔊の大きさ・得点の札が押せると分かる見た目 */
+/* 得点の札：ボタンと同じ紺の線で囲み（内側に描いて高さは変えない）、右に「›」（押すとスコアボード） */
+#score { box-shadow: inset 0 0 0 2px var(--navy); }
+#score::after { content: "›"; margin-left: 3px; font-weight: 900; }
+@media (max-width: 370px) {
+  /* 強さ：字はボタンの上、5つのボタンを横いっぱいに並べる */
+  .mn-level-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .mn-level-row .mn-label { width: auto; }
+  .mn-levels button { font-size: 13px; }
+  /* ？と🔊もほかのボタンと同じ 40px に */
+  #hud #helpBtn, #hud #soundBtn { width: 40px; }
+}
