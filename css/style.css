@@ -2302,3 +2302,26 @@ body.practice #order, body.practice #score { display: none; }
 #mnStart { margin-top: 6px; }
 .nt-box { display: flex; flex-direction: column; gap: 12px; }
 .nt-box .nt-msg { margin: 0; }
+
+/* ===== デザインレビュー D-1：文字が変なところで切れない・小さすぎない =====
+   本文は 14px 以上、補足は 13px 以上が目安（70代のレビュー）。文の折り返しは文節で、行の長さをそろえる */
+.mn-sub strong { font-size: clamp(14px, 4.2vw, 16px); white-space: nowrap; }
+.mn-sub small { font-size: 13px; white-space: nowrap; }
+.mn-main small { font-size: 13px; }
+.mn-seg button { font-size: 14px; }
+.mn-levels button { font-size: 13px; }
+.mn-label small { font-size: 12px; white-space: nowrap; letter-spacing: -0.06em; }
+.aim-sub { font-size: 13px; }
+.aim-corner span { font-size: 12px; }
+#cpuMs { font-size: 12px; }
+.sb-cell small { font-size: 12px; }
+.rs-stars-head, .rs-stars-note { font-size: 13px; color: #3d4766; }
+.help-assist-note { font-size: 13px; }
+/* お知らせの帯：題が長いときは、画面の幅に収まるまで字を小さくする（--ann-len は main.js が入れる字数） */
+.ann { font-size: min(clamp(28px, 7vw, 54px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1))); }
+.ann.win { font-size: min(clamp(32px, 9vw, 64px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1))); }
+.ann small { font-size: max(16px, min(0.5em, 22px)); }
+.ann small, .nt-note, .ht-page p, .mn-main small, #status, .rs-stars-note {
+  text-wrap: balance;
+  word-break: auto-phrase; /* 対応するブラウザでは文節で折り返す（ほかはふつうの折り返し） */
+}
