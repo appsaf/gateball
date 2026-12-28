@@ -656,19 +656,66 @@ GB.BehindView = class {
   drawStick(hands, top, h1, h2) {
     if (!hands || !top || !h1 || !h2) return;
     const ctx = this.ctx;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#2f3640';
-    ctx.lineWidth = Math.max(2, (this.focal * 0.016) / top.d);
-    ctx.beginPath();
-    ctx.moveTo(hands.x, hands.y);
-    ctx.lineTo(top.x, top.y);
-    ctx.stroke();
-    ctx.strokeStyle = '#c98b4a'; // 木の頭
-    ctx.lineWidth = Math.max(4, (this.focal * 0.032) / top.d);
-    ctx.beginPath();
-    ctx.moveTo(h1.x, h1.y);
-    ctx.lineTo(h2.x, h2.y);
-    ctx.stroke();
+    const seg = (a, b, w, color, cap = 'round') => {
+      ctx.lineCap = cap;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    };
+    const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const shift = (p, v) => ({ x: p.x + v.x, y: p.y + v.y });
+    // 線の向きに直角で、画面の上（左上）側へ向く長さ1のベクトル（つやを置く側）
+    const side = (a, b) => {
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      let nx = -dy / l, ny = dx / l;
+      if (ny + nx * 0.3 > 0) { nx = -nx; ny = -ny; }
+      return { x: nx, y: ny };
+    };
+
+    // 柄：紺のシャフトに細いつや。握る所（上の3割）は黒いグリップと、巻いたテープの筋
+    const sw = Math.max(2, (this.focal * 0.016) / top.d);
+    const sn = side(hands, top);
+    seg(hands, top, sw, '#27304a');
+    seg(shift(lerp(hands, top, 0.3), { x: sn.x * sw * 0.22, y: sn.y * sw * 0.22 }), shift(top, { x: sn.x * sw * 0.22, y: sn.y * sw * 0.22 }),
+      Math.max(1, sw * 0.3), 'rgba(170,185,215,0.75)');
+    const gripEnd = lerp(hands, top, 0.3);
+    const gw = sw * 1.35;
+    seg(lerp(hands, top, -0.02), gripEnd, gw, '#15161c');
+    if (gw >= 3) {
+      for (let i = 1; i <= 4; i++) { // テープの筋（斜めの短い線）
+        const c = lerp(hands, gripEnd, i / 5);
+        ctx.lineCap = 'butt';
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = Math.max(1, gw * 0.18);
+        ctx.beginPath();
+        ctx.moveTo(c.x + sn.x * gw * 0.5, c.y + sn.y * gw * 0.5 - gw * 0.15);
+        ctx.lineTo(c.x - sn.x * gw * 0.5, c.y - sn.y * gw * 0.5 + gw * 0.15);
+        ctx.stroke();
+      }
+    }
+
+    // 頭：木の円筒（明るい面のつや）、両端に濃いキャップ、柄が刺さる所に銀の金具
+    const hw = Math.max(4, (this.focal * 0.032) / top.d);
+    const hn = side(h1, h2);
+    seg(h1, h2, hw, '#b8783c', 'butt');
+    seg(shift(h1, { x: hn.x * hw * 0.2, y: hn.y * hw * 0.2 }), shift(h2, { x: hn.x * hw * 0.2, y: hn.y * hw * 0.2 }),
+      hw * 0.38, '#e3ad6e', 'butt');
+    seg(shift(lerp(h1, h2, 0.04), { x: -hn.x * hw * 0.32, y: -hn.y * hw * 0.32 }), shift(lerp(h2, h1, 0.04), { x: -hn.x * hw * 0.32, y: -hn.y * hw * 0.32 }),
+      hw * 0.18, 'rgba(90,50,20,0.45)', 'butt'); // 下側の影
+    const cap = Math.min(0.14, 2.2 * hw / (Math.hypot(h2.x - h1.x, h2.y - h1.y) || 1));
+    seg(h1, lerp(h1, h2, cap), hw * 1.08, '#3b2a1f', 'butt');
+    seg(lerp(h2, h1, cap), h2, hw * 1.08, '#3b2a1f', 'butt');
+    const mid = lerp(h1, h2, 0.5); // 柄は頭のまん中に刺さる
+    const axis = { x: (h2.x - h1.x), y: (h2.y - h1.y) };
+    const al = Math.hypot(axis.x, axis.y) || 1;
+    const band = Math.max(1.5, hw * 0.35);
+    seg({ x: mid.x - axis.x / al * band, y: mid.y - axis.y / al * band }, { x: mid.x + axis.x / al * band, y: mid.y + axis.y / al * band },
+      hw * 1.12, '#c9ced6', 'butt');
+    seg({ x: mid.x - axis.x / al * band * 0.4, y: mid.y - axis.y / al * band * 0.4 }, { x: mid.x + axis.x / al * band * 0.4, y: mid.y + axis.y / al * band * 0.4 },
+      hw * 1.12, '#f4f6f9', 'butt');
   }
 
   /**
