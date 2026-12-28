@@ -3,7 +3,7 @@
 // つながらないときだけ、保存しておいたファイルで動かす（オフラインでも遊べる）。
 // ファイルを増やしたら PRECACHE に足し、作りを大きく変えたら CACHE の番号を上げる。
 
-const CACHE = 'gateball-v15';
+const CACHE = 'gateball-v16';
 
 const PRECACHE = [
   './',
@@ -26,9 +26,11 @@ const PRECACHE = [
   'img/title-bg-portrait.jpg',
   'img/title-bg-landscape.jpg',
   'img/char1.png',
+  'img/char2.png',
   'img/char3.png',
   'img/char4.png',
   'img/char5.png',
+  'img/char6.png',
   'img/title-logo.png',
   'img/title-chars.png',
   'icons/icon-192.png',
