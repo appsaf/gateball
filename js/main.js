@@ -628,12 +628,23 @@
     while (toastEl.children.length > 3) toastEl.firstChild.remove();
     setTimeout(() => node.remove(), ms);
   };
-  const placeToast = () => { // ミニマップ・時計・練習のお題の列の下へ
-    const bottoms = [clockElT, minimapEl, document.getElementById('practiceCard')]
-      .filter(e => e && !e.hidden).map(e => e.offsetTop + e.offsetHeight + 8);
-    toastEl.style.top = `${Math.max(10, ...bottoms)}px`;
+  // 置き場所はミニマップの右（ユーザー要望）。その一番上の段は狙いの札・CPU の札・「上から見る」が使うので、その下の段に出す。
+  // 練習中はすぐ下にお題の列があるので、上の段が空いていれば上の段に、入りきらなければ列の下に出す
+  const placeToast = () => {
+    const bottom = e => e.offsetTop + e.offsetHeight;
+    const card = document.getElementById('practiceCard');
+    const map = !minimapEl.hidden;
+    let left = map ? minimapEl.offsetLeft + minimapEl.offsetWidth + 8 : 10;
+    const tags = ['aimTag', 'cpuThink', 'rollBtn'].map(id => document.getElementById(id)).filter(e => !e.hidden);
+    let top = map && (card.hidden || tags.length) ? Math.max(56, ...tags.map(e => bottom(e) + 6)) : 10;
+    toastEl.style.maxWidth = `calc(100% - ${left + 10}px)`;
+    if (!card.hidden && top + toastEl.offsetHeight > card.offsetTop) {
+      top = bottom(card) + 8;
+      left = 10;
+    }
+    toastEl.style.left = `${left}px`;
+    toastEl.style.top = `${top}px`;
   };
-  const clockElT = document.getElementById('clock');
 
   // コートの上の演出（ゲートの光・火花・光の柱）。弱く触れただけのときは火花を出さない
   const effects = new GB.Effects();
