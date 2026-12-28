@@ -209,8 +209,19 @@ GB.BehindView = class {
     // ゲートそのものを狙って打ったか（逆から通ったときに知らせるかどうか。回り込むためにわざと逆から抜けるときは出さない）
     const ap = this.aimPoint(this.game);
     this.firedAtGate = !this.aim && !!ap.dir && !ap.around && this.game.phase !== 'spark';
-    const power = GB.BehindView.powerForDistance(GB.BehindView.distanceFor(pull, bonus, this.currentLevel().maxDist));
-    this.swing = { t: 0, power, wind: pull, ang: this.cam.ang + err, fired: false };
+    const dist = GB.BehindView.distanceFor(pull, bonus, this.currentLevel().maxDist);
+    const power = GB.BehindView.powerForDistance(dist);
+    // 遠くへ転がすほど、毎回違うずれが足される（はじき方の「右・左◯°」の表示には入れない）
+    this.swing = { t: 0, power, wind: pull, ang: this.cam.ang + err + this.farSpread(dist), fired: false };
+  }
+
+  /** 転がす距離 dist (m) に応じた、毎回違う向きのずれ（ラジアン）。正規分布で、標準偏差は config shot.farSpread */
+  farSpread(dist) {
+    const { near, base, perM } = GB.Config.shot.farSpread;
+    const sdDeg = (base * Math.min(dist / near, 1) + perM * Math.max(0, dist - near))
+      * (GB.Config.shot.assistErrorScale[this.assist] ?? 1);
+    const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    return (g * sdDeg * Math.PI) / 180;
   }
 
   /** CPU が打つ：決めた強さ・向きでキャラが振り、振り下ろした瞬間に打つ（振りかぶりの大きさは強さに合わせる） */
