@@ -2107,11 +2107,6 @@ body {
 /* 練習中は打順の並びと得点を出さない（球は赤1だけ） */
 body.practice #order, body.practice #score { display: none; }
 
-/* 手助けの切り替え（あり／少なめ／なし） */
-.help-assist { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 8px; padding-top: 2px; border-top: 1px solid #e4e9e5; }
-.help-assist-label { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--text); }
-.help-assist .help-option { border-top: none; margin-top: 6px; padding-top: 0; }
-.help-assist-note { margin: 4px 0 0; font-size: 11px; color: var(--muted, #6b7a70); }
 
 /* 狭い画面の直し：強さボタン・？と🔊の大きさ・得点の札が押せると分かる見た目 */
 /* 得点の札：ボタンと同じ紺の線で囲み（内側に描いて高さは変えない）、右に「›」（押すとスコアボード） */
@@ -2355,7 +2350,6 @@ body.practice #order, body.practice #score { display: none; }
 #cpuMs { font-size: 12px; }
 .sb-cell small { font-size: 12px; }
 .rs-stars-head, .rs-stars-note { font-size: 13px; color: #3d4766; }
-.help-assist-note { font-size: 13px; }
 /* お知らせの帯：題が長いときは、画面の幅に収まるまで字を小さくする（--ann-len は main.js が入れる字数） */
 .ann { font-size: min(clamp(28px, 7vw, 54px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1))); }
 .ann.win { font-size: min(clamp(32px, 9vw, 64px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1))); }

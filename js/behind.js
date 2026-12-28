@@ -10,7 +10,6 @@ GB.BehindView = class {
     this.r = renderer; // ctx・画面サイズは上からの描画と共有する
     this.ctx = renderer.ctx;
     this.game = game;
-    this.assist = 'on';   // 手助け：'on' あり／'less' 少なめ（距離・はじきの数字を出さない）／'off' なし（さらに向きのずれ2倍）。main が決める
     this.cam = null;      // { x, y, ang }：球の位置と見ている向き（ラジアン）
     this.active = false;  // この視点で操作を受け付けるか（main が毎フレーム決める）
     this.userAng = null;  // 左右のドラッグで決めた向き（null = 次の目標を向く）
@@ -187,7 +186,7 @@ GB.BehindView = class {
     const speed = Math.hypot(vx, vy);
     const k = Math.max(-1, Math.min(1, (speed - cfg.flickIdealSpeed) / cfg.flickRange));
     const tilt = Math.atan2(vx, -vy);                    // まっすぐ上からの傾き（右が正）
-    return { pull, bonus: k * cfg.flickBonus, err: tilt * cfg.flickErrorScale * (cfg.assistErrorScale[this.assist] ?? 1) };
+    return { pull, bonus: k * cfg.flickBonus, err: tilt * cfg.flickErrorScale };
   }
 
   /** 引いた長さの割合から、転がる距離の目安 (m)。bonus は ±の割合、maxDist は一番強く引いたときの距離 */
@@ -218,8 +217,7 @@ GB.BehindView = class {
   /** 転がす距離 dist (m) に応じた、毎回違う向きのずれ（ラジアン）。正規分布で、標準偏差は config shot.farSpread */
   farSpread(dist) {
     const { near, base, perM } = GB.Config.shot.farSpread;
-    const sdDeg = (base * Math.min(dist / near, 1) + perM * Math.max(0, dist - near))
-      * (GB.Config.shot.assistErrorScale[this.assist] ?? 1);
+    const sdDeg = base * Math.min(dist / near, 1) + perM * Math.max(0, dist - near);
     const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
     return (g * sdDeg * Math.PI) / 180;
   }
@@ -1156,14 +1154,12 @@ GB.BehindView = class {
       ctx.globalAlpha = A * (sameLevel ? 1 : 0.5);
       ctx.fillStyle = '#3c4a40';
       ctx.fillRect(x - 6, ly - 1, w + 12, 2);
-      // 線の左に「前 約5.5m」（手助けが「あり」のときだけ）
-      if (this.assist === 'on') {
+      // 線の左に「前 約5.5m」
       ctx.font = `700 10px ${GB.Renderer.FONT}`;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       const d = shot.dist;
       ctx.fillText(`前 約${d < 1 ? `${Math.round(d * 100)}cm` : `${d.toFixed(1)}m`}`, x - 9, ly);
-      }
       ctx.globalAlpha = A;
     }
     ctx.fillStyle = '#13235b';
@@ -1178,7 +1174,7 @@ GB.BehindView = class {
     ctx.strokeText(label, cx, y + h + 8);
     ctx.fillText(label, cx, y + h + 8);
     ctx.font = `700 12px ${GB.Renderer.FONT}`;
-    if (shot && sameLevel && this.assist === 'on') { // 打った後の数字も「あり」のときだけ
+    if (shot && sameLevel) { // 打った後の数字
       const pct = Math.round(shot.bonus * 100);
       ctx.fillText(pct === 0 ? 'はじき:ちょうど' : `はじき:${pct > 0 ? '強め+' : '弱め'}${pct}%`, cx, y + h + 24);
       const deg = (shot.err * 180) / Math.PI;
