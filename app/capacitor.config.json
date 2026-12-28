@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.appsaf.gateball",
+  "appName": "ゲートボール大作戦",
+  "webDir": "www",
+  "backgroundColor": "#eef2ec",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  }
+}
