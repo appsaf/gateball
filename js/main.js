@@ -578,7 +578,9 @@
 
     // 理由を読ませたい知らせ（long）は、後ろが詰まっていても長めに出す
     // ゲート通過・上がり（good）は読み切れるよう少し長めに
-    const ms = next.long ? 2200 : annQueue.length ? 750 : next.kind === 'good' ? 1500 : 1100;
+    // long に数（ms）を渡したときはその長さ（中くらいの帯で使う）
+    const ms = typeof next.long === 'number' ? next.long
+      : next.long ? 2200 : annQueue.length ? 750 : next.kind === 'good' ? 1500 : 1100;
     const node = el('div', `ann ${next.kind}`, next.text);
     if (next.sub) node.append(el('small', '', next.sub));
     node.style.setProperty('--ann-ms', `${ms}ms`);
@@ -668,7 +670,8 @@
   game.on('out', ({ willSpark }) => { if (!willSpark) sound.bad(); });
   game.on('foul', () => sound.bad());
   game.on('retry', () => sound.bad());
-  game.on('touch', ({ target }) => announce(`${game.ballName(target)}にタッチ！`, 'touch'));
+  // タッチ・反則・アウトボールは中くらいの帯（mid）。ゲート通過・上がり・勝ちは大きな帯
+  game.on('touch', ({ target }) => announce(`${game.ballName(target)}にタッチ！`, 'touch mid', undefined, 1100));
   game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
   game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
   game.on('reverse', ({ gateNumber }) => {
@@ -676,13 +679,13 @@
   });
   // 引いたのに、はじかずに離したとき（behind.js から）
   window.addEventListener('gb-hint', () => announce('上へはじいて打とう！', 'info', '下へ引いてから、上へシュッとはじく', true));
-  // アウトは左上に小さく（球の上にも「アウト」の札が出る）
+  // アウトは中くらいの帯（球の上にも「アウト」の札が出る）。タッチした球が出たときは左上に小さく
   game.on('out', ({ ball, willSpark }) => willSpark
     ? toast(`${game.ballName(ball)} ラインの外へ`, 'info', 'タッチ済みなのでスパークできる', 3000)
-    : toast(`${game.ballName(ball)} アウトボール`, 'bad', '次の番でラインの外から打ち入れ', 3000));
-  game.on('foul', ({ ball, reason }) => announce('反則！', 'bad', reason === 'retouch'
+    : announce('アウトボール！', 'bad mid', `${game.ballName(ball)}・次の番でラインの外から打ち入れ`, 1800));
+  game.on('foul', ({ ball, reason }) => announce('反則！', 'bad mid', reason === 'retouch'
     ? `${game.ballName(ball)}・スパークした球にまた当たった。元に戻してアウトボール`
-    : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, true));
+    : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, 2200));
   game.on('retry', ({ ball }) => match && match.kind === 'practice' ? null : announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
   // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
   // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。

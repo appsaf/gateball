@@ -2357,6 +2357,16 @@ body.practice #order, body.practice #score { display: none; }
 .ann { font-size: min(clamp(28px, 7vw, 54px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1))); }
 .ann.win { font-size: min(clamp(32px, 9vw, 64px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1))); }
 .ann small { font-size: max(16px, min(0.5em, 22px)); }
+/* 中くらいの帯（タッチ・反則・アウトボール）：細い帯・字は大きな帯の6割くらい */
+.ann.mid {
+  padding: 5px 14px 6px;
+  border-top-width: 2px;
+  border-bottom-width: 2px;
+  font-size: min(clamp(22px, 5.5vw, 34px), calc((100vw - 36px) / (var(--ann-len, 1) * 1.1)));
+  -webkit-text-stroke-width: 4px;
+  text-shadow: 0 3px 0 var(--ann-dark);
+}
+.ann.mid small { font-size: 15px; -webkit-text-stroke-width: 3px; }
 .ann small, .nt-note, .ht-page p, .mn-main small, #status, .rs-stars-note {
   text-wrap: balance;
   word-break: auto-phrase; /* 対応するブラウザでは文節で折り返す（ほかはふつうの折り返し） */
