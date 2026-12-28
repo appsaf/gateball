@@ -70,13 +70,33 @@ GB.Sound = class Sound {
     try { navigator.vibrate(pattern); } catch (e) { /* 振動できない端末 */ }
   }
 
-  /** スティックで打った「コン」：強いほど大きく、少し低く */
+  /** スティックで打った「コツッ」：ゴルフのパターのような、短く乾いた音（ユーザー要望）。強いほど大きく、少し明るく */
   hit(power = 0.5) {
     this.vibrate(Math.round(12 + power * 18));
     if (!this.seOn) return;
-    const p = Math.max(0.15, Math.min(1, power));
-    this.noise(0.05, 0.5 * p + 0.2, 1800);
-    this.tone(520 - p * 120, 300, 0.12, 0.35 * p + 0.15, 'triangle');
+    const p = Math.max(0.1, Math.min(1, power));
+    const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
+    const wave = GB.Sound.putter(c.sampleRate, p);
+    const buf = c.createBuffer(1, wave.length, c.sampleRate);
+    buf.getChannelData(0).set(wave);
+    src.buffer = buf;
+    g.gain.value = 0.35 + 0.5 * p;
+    src.connect(g).connect(this.master);
+    src.start();
+  }
+
+  /** パターの音の波形：すぐ消える高さの違う響き（球の芯・打つ面・当たり）と、当たった瞬間のごく短い雑音を重ねる */
+  static putter(rate, p) {
+    const out = new Float32Array(Math.ceil(rate * 0.12));
+    // [高さ Hz, 消える速さ（秒）, 大きさ]
+    const modes = [[820, 0.016, 0.55], [1730, 0.011, 0.5], [3150, 0.006, 0.18 + 0.2 * p]];
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate;
+      let v = (Math.random() * 2 - 1) * 0.3 * Math.exp(-t / 0.0015);
+      for (const [f, d, a] of modes) v += a * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / d);
+      out[i] = v * Math.min(1, t / 0.0004) * 0.75; // 立ち上がりは 0.4ms（プツッという雑音を防ぐ）
+    }
+    return out;
   }
 
   /** 球どうしの「カチン」：速いほど大きく。続けざまのときは間引く */
