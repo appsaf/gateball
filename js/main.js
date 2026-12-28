@@ -1893,6 +1893,7 @@
     if (!scoreboard.hidden) refreshTime();
     updateClock(frameDt);
     if (practice) practiceCard.style.top = minimapEl.hidden ? '10px' : `${minimapEl.offsetTop + minimapEl.offsetHeight + 6}px`;
+    if (toastEl.firstChild) placeToast(); // 上の列の位置が決まった後に、小さな札をその下へ
     // 練習のカードの下に、狙う先（ゲートと番号）が見えるようにする
     behind.topSafe = practice && !practiceCard.hidden ? practiceCard.offsetTop + practiceCard.offsetHeight + 64 : 0;
     requestAnimationFrame(loop);
