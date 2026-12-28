@@ -612,6 +612,17 @@ GB.BehindView = class {
     }
     items.sort((a, b) => b.d - a.d);
     for (const it of items) it.draw();
+    // ラインに掛かって止まった球は「セーフ」、外に出た球は「アウト」の札（転がっている間は出さない）
+    if (game.isSettled) {
+      const tags = [];
+      for (const b of game.balls) {
+        if (b.finished || !b.inPlay) continue;
+        if (b.out) tags.push([b, 'アウト', '#e53935']);
+        else if (b.active && game.isOnLine(b)) tags.push([b, 'セーフ', '#2e9b4f']);
+      }
+      tags.sort((a, b) => this.toCam(b[0].x, b[0].y, 0).d - this.toCam(a[0].x, a[0].y, 0).d); // 遠い札から
+      for (const t of tags) this.drawLineTag(...t);
+    }
 
     const me = game.currentBall;
     this.ballScreen = this.project(me.x, me.y, me.radius);
@@ -1584,6 +1595,32 @@ GB.BehindView = class {
       ctx.fillText(b.label, c.x, c.y + 1);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** 球の上の小さな札（「セーフ」「アウト」）。遠くの球にも出す（遠いほど見分けにくいため） */
+  drawLineTag(b, text, bg) {
+    const lp = this.project(b.x, b.y, b.radius * 2.5);
+    if (!lp) return;
+    const sr = (this.focal * b.radius) / lp.d;
+    const ctx = this.ctx;
+    const fs = Math.round(Math.min(15, Math.max(11, sr * 1.4)));
+    ctx.font = `900 ${fs}px ${GB.Renderer.FONT}`;
+    const w = ctx.measureText(text).width + fs * 1.1, h = fs * 1.6;
+    const bx = lp.x - w / 2, by = lp.y - h;
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, w, h, h / 2);
+    ctx.moveTo(lp.x - fs * 0.3, by + h);
+    ctx.lineTo(lp.x, by + h + fs * 0.35);
+    ctx.lineTo(lp.x + fs * 0.3, by + h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, lp.x, by + h / 2 + 1);
   }
 
   /**

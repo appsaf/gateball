@@ -73,6 +73,8 @@
     <button id="rollBtn" type="button" hidden>上から見る</button>
     <!-- 大きな知らせ（タッチ！・ゲート通過！・アウトボール！など）。main.js が出す -->
     <div id="announce" aria-live="polite"></div>
+    <!-- 小さな知らせ（◯◯の番・アウトボール・継続打撃など）。左上のミニマップの下に少しだけ出す -->
+    <div id="toast" aria-live="polite"></div>
     <!-- スタートエリアからの1打の前に、球の置き場所を決める -->
     <!-- 打つ前に狙いを選ぶカード（中身は main.js が作る）と、選んだ狙いの札（押すと選び直す） -->
     <section id="aimPicker" hidden aria-label="狙いを選ぶ"></section>
