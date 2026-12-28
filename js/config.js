@@ -175,8 +175,8 @@ GB.Config = {
     downTime: 0.12,    // 振り下ろしの時間（秒）。終わった瞬間に球が飛ぶ
     followTime: 0.2,   // 振り抜きの時間（秒）
     holdMs: 700,       // 打った後、上からの画面に切り替えるまで (ms)
-    // キャラの絵（Canva で作成・背景を透明にしたもの）。打順 1〜6 の順。白2・白6 は当面 白4 の絵で代用
-    images: ['img/char1.png', 'img/char4.png', 'img/char3.png', 'img/char4.png', 'img/char5.png', 'img/char4.png'],
+    // キャラの絵（Canva で作成・背景を透明にしたもの）。打順 1〜6 の順。白2・白6 は赤1・赤5 の絵の色を変えたもの
+    images: ['img/char1.png', 'img/char2.png', 'img/char3.png', 'img/char4.png', 'img/char5.png', 'img/char6.png'],
     // 絵の中の位置（133×200px の絵の px）：足元の中心・握った手・頭のてっぺん
     imageFoot: { x: 58, y: 191 },
     imageHand: { x: 87, y: 115 },
