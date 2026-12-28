@@ -1988,8 +1988,8 @@ body {
 /* 球が7個以上（1チーム4〜5個）：得点を球の下に出して、番号に重ねずに10球を1段に収める */
 #order.many { gap: 2px; padding: 3px 4px; }
 /* 赤チームと白チームの間の区切り */
-.order-sep { align-self: stretch; width: 2px; margin: 2px 3px; border-radius: 1px; background: var(--navy); opacity: 0.35; }
-#order.many .order-sep { margin: 2px 2px; }
+/* 幅をとらないよう左右の余白はマイナス（球の間のすき間の中に線を引く） */
+.order-sep { align-self: stretch; width: 2px; margin: 2px -1px; border-radius: 1px; background: var(--navy); opacity: 0.35; }
 #order.many .chip { flex-direction: column; gap: 1px; padding: 1px 0; border-radius: 10px; }
 #order.many .chip .num { width: 24px; height: 24px; font-size: 13px; }
 #order.many .chip .sb-num { min-width: 22px; padding: 0 3px; font-size: 12px; line-height: 1.3; }
