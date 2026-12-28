@@ -288,6 +288,42 @@ GB.Renderer = class {
       if (game.markedBalls.includes(b)) this.drawTouchMark(b);
       this.drawBall(b, b === game.currentBall && game.canShoot());
     }
+
+    // ラインに掛かって止まった球は「セーフ」、外に出た球は「アウト」（ミニマップには出さない）
+    if (!this.compact && game.isSettled) {
+      for (const b of game.balls) {
+        if (b.finished || !b.inPlay) continue;
+        if (b.out) this.drawLineTag(b, 'アウト', '#e53935');
+        else if (b.active && game.isOnLine(b)) this.drawLineTag(b, 'セーフ', '#2e9b4f');
+      }
+    }
+  }
+
+  /** 球のそばの小さな札（回した画面でも字は読める向き） */
+  drawLineTag(b, text, bg) {
+    const ctx = this.ctx;
+    const fs = 12;
+    ctx.font = `900 ${fs}px ${GB.Renderer.FONT}`;
+    const w = ctx.measureText(text).width + 12, h = 20;
+    const gap = Math.max(b.radius * this.scale, 3) + 4 + h / 2;
+    // 札は球の画面上で上に出す（回した画面では仮の画面の x が画面の下向きなので、x を減らす）
+    const x = this.wx(b.x) - (this.rot ? gap : 0);
+    const y = this.wy(b.y) - (this.rot ? 0 : gap);
+    ctx.save();
+    ctx.translate(x, y);
+    if (this.rot) ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, 1);
+    ctx.restore();
   }
 
   /** タッチしたボールの目印（オレンジの輪） */

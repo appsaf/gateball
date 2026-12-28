@@ -442,6 +442,14 @@ GB.Game = class {
     return x < -r || x > width + r || y < -r || y > height + r;
   }
 
+  /** 球がコートの中だが、インサイドラインに掛かっている（セーフ）か */
+  isOnLine(b) {
+    if (this.isOutside(b)) return false;
+    const { width, height } = GB.Config.court;
+    const r = b.radius;
+    return b.x < r || b.x > width - r || b.y < r || b.y > height - r;
+  }
+
   /** コートの中から外へ出た瞬間に、出た地点（ライン上）を記録する。出た瞬間なら true */
   trackExit(b) {
     if (this.isOutside(b, b.prevX, b.prevY) || !this.isOutside(b)) return false;
