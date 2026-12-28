@@ -313,7 +313,11 @@
     const now = performance.now();
     const current = game.winner ? null : game.currentBall;
     if (current && prevCurrent !== current) arriveAt = now;
-    for (const b of game.balls) {
+    // 赤チーム（1・3・5…）と白チーム（2・4・6…）でまとめ、間に区切りの線
+    const reds = game.balls.filter(b => b.team === 'red');
+    const whites = game.balls.filter(b => b.team !== 'red');
+    for (const b of [...reds, ...whites]) {
+      if (b === whites[0] && reds.length) orderEl.append(el('span', 'order-sep'));
       const chip = el('span', `chip ${b.team}`);
       if (b === current) {
         chip.classList.add('current');
