@@ -608,7 +608,25 @@
     clearTimeout(annTimer);
     annTimer = null;
     announceEl.replaceChildren();
+    toastEl.replaceChildren();
   };
+
+  // 小さな知らせ：左上に札を足し、ms たったら消す（3枚までで古いものから消す）
+  const toastEl = document.getElementById('toast');
+  const toast = (text, kind, sub, ms = 2400) => {
+    const node = el('div', `toast ${kind}`, text);
+    if (sub) node.append(el('small', '', sub));
+    node.style.setProperty('--toast-out', `${ms - 300}ms`);
+    placeToast();
+    toastEl.append(node);
+    while (toastEl.children.length > 3) toastEl.firstChild.remove();
+    setTimeout(() => node.remove(), ms);
+  };
+  const placeToast = () => { // ミニマップ・時計の下へ
+    const below = [clockElT, minimapEl].find(e => e && !e.hidden);
+    toastEl.style.top = below ? `${below.offsetTop + below.offsetHeight + 8}px` : '10px';
+  };
+  const clockElT = document.getElementById('clock');
 
   // コートの上の演出（ゲートの光・火花・光の柱）。弱く触れただけのときは火花を出さない
   const effects = new GB.Effects();
@@ -658,9 +676,10 @@
   });
   // 引いたのに、はじかずに離したとき（behind.js から）
   window.addEventListener('gb-hint', () => announce('上へはじいて打とう！', 'info', '下へ引いてから、上へシュッとはじく', true));
+  // アウトは左上に小さく（球の上にも「アウト」の札が出る）
   game.on('out', ({ ball, willSpark }) => willSpark
-    ? announce('ラインの外へ！', 'info', `${game.ballName(ball)}・タッチ済みなのでスパークできる`, true)
-    : announce('アウトボール！', 'bad', `${game.ballName(ball)}はコートの外。次の番でラインの外から打ち入れ`, true));
+    ? toast(`${game.ballName(ball)} ラインの外へ`, 'info', 'タッチ済みなのでスパークできる', 3000)
+    : toast(`${game.ballName(ball)} アウトボール`, 'bad', '次の番でラインの外から打ち入れ', 3000));
   game.on('foul', ({ ball, reason }) => announce('反則！', 'bad', reason === 'retouch'
     ? `${game.ballName(ball)}・スパークした球にまた当たった。元に戻してアウトボール`
     : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, true));
@@ -702,7 +721,7 @@
   const turnHow = ball => game.entering ? 'スタートから第1ゲートへ'
     : game.reentering ? 'アウトボールを打ち入れ'
     : `次は${game.nextTargetLabel(ball)}`;
-  const announceTurn = ball => announce(
+  const announceTurn = ball => toast(
     isCpuBall(ball) ? `CPU の番（${game.ballName(ball)}）`
       : isRemoteBall(ball) ? `相手の番（${game.ballName(ball)}）`
         : match && match.kind === 'net' ? `あなたの番！（${game.ballName(ball)}）` : `${game.ballName(ball)}の番！`,
@@ -752,8 +771,8 @@
   });
   game.on('settled', () => {
     if (game.winner) return;
-    if (game.sparkTarget) announce('スパーク打撃！', 'info', `${game.ballName(game.sparkTarget)}を飛ばそう`);
-    else if (game.phase === 'continue') announce('継続打撃！', 'info', game.bonus > 0 ? `あと${game.bonus + 1}回打てます` : 'もう1回打てます');
+    if (game.sparkTarget) toast('スパーク打撃', 'info', `${game.ballName(game.sparkTarget)}を飛ばそう`);
+    else if (game.phase === 'continue') toast('継続打撃', 'info', game.bonus > 0 ? `あと${game.bonus + 1}回打てます` : 'もう1回打てます');
   });
 
   game.on('settled', () => {
