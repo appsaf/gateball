@@ -628,9 +628,10 @@
     while (toastEl.children.length > 3) toastEl.firstChild.remove();
     setTimeout(() => node.remove(), ms);
   };
-  const placeToast = () => { // ミニマップ・時計の下へ
-    const below = [clockElT, minimapEl].find(e => e && !e.hidden);
-    toastEl.style.top = below ? `${below.offsetTop + below.offsetHeight + 8}px` : '10px';
+  const placeToast = () => { // ミニマップ・時計・練習のお題の列の下へ
+    const bottoms = [clockElT, minimapEl, document.getElementById('practiceCard')]
+      .filter(e => e && !e.hidden).map(e => e.offsetTop + e.offsetHeight + 8);
+    toastEl.style.top = `${Math.max(10, ...bottoms)}px`;
   };
   const clockElT = document.getElementById('clock');
 
@@ -679,10 +680,10 @@
   game.on('gate', ({ ball, gateNumber }) => announce(`第${gateNumber}ゲート通過！`, 'good', game.ballName(ball)));
   game.on('goal', ({ ball }) => announce('上がり！', 'good', game.ballName(ball)));
   game.on('reverse', ({ gateNumber }) => {
-    if (behind.firedAtGate) announce('逆向きは通過にならない', 'info', `第${gateNumber}ゲートは足元の矢印の向きに通そう`, true);
+    if (behind.firedAtGate) toast('逆向きは通過にならない', 'bad', `第${gateNumber}ゲートは足元の矢印の向きに通そう`, 3500);
   });
   // 引いたのに、はじかずに離したとき（behind.js から）
-  window.addEventListener('gb-hint', () => announce('上へはじいて打とう！', 'info', '下へ引いてから、上へシュッとはじく', true));
+  window.addEventListener('gb-hint', () => toast('上へはじいて打とう', 'info', '下へ引いてから、上へシュッとはじく', 3500));
   // アウトは中くらいの帯（球の上にも「アウト」の札が出る）。タッチした球が出たときは左上に小さく
   game.on('out', ({ ball, willSpark }) => willSpark
     ? toast(`${game.ballName(ball)} ラインの外へ`, 'info', 'タッチ済みなのでスパークできる', 3000)
@@ -690,7 +691,7 @@
   game.on('foul', ({ ball, reason }) => announce('反則！', 'bad mid', reason === 'retouch'
     ? `${game.ballName(ball)}・スパークした球にまた当たった。元に戻してアウトボール`
     : `${game.ballName(ball)}・打ち入れで他の球に当たったので元に戻す`, 2200));
-  game.on('retry', ({ ball }) => match && match.kind === 'practice' ? null : announce('やり直し！', 'bad', `${game.ballName(ball)}・第1ゲートは1打で通す決まり。次の番でもう一度`, true));
+  game.on('retry', ({ ball }) => match && match.kind === 'practice' ? null : toast(`${game.ballName(ball)} やり直し`, 'bad', '第1ゲートは1打で通す決まり。次の番でもう一度', 3500));
   // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
   // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。
   // 出す・出さないは「？」の中の切り替えで決め、覚えておく（あとで CPU 対戦・通信対戦では出さない形にする）
@@ -1014,8 +1015,8 @@
   const showPracticeHint = () => {
     const p = practice;
     if (!p) return;
-    if (p.kind === 'free') announce('自由に打つ', 'info', '何度でも打てる。「やり直し」で打つ前へ');
-    else announce(`お題${p.index + 1}/${MISSIONS.length}：${MISSIONS[p.index].title}`, 'info', MISSIONS[p.index].hint, true);
+    if (p.kind === 'free') toast('自由に打つ', 'info', '何度でも打てる。「やり直し」で打つ前へ', 3500);
+    else toast(`お題${p.index + 1}/${MISSIONS.length}：${MISSIONS[p.index].title}`, 'info', MISSIONS[p.index].hint, 5000);
   };
   pcTitle.addEventListener('click', () => { clearAnnounce(); showPracticeHint(); });
   /** 練習の場面を作る（お題 index の場面、または「自由に打つ」のスタート） */
@@ -1819,8 +1820,8 @@
     if (hiddenAt && game.startedAt !== null && !game.winner) game.startedAt += performance.now() - hiddenAt;
     hiddenAt = 0;
   });
-  game.on('timeup', () => announce('時間切れ！', 'info', '後攻の番まで打って、点数で勝負', true));
-  game.on('timeout', ({ ball }) => { sound.bad(); announce('打撃終了', 'bad', `${game.ballName(ball)}・${GB.Config.match.shotClock}秒たった`); });
+  game.on('timeup', () => toast('時間切れ', 'bad', '後攻の番まで打って、点数で勝負', 3500));
+  game.on('timeout', ({ ball }) => { sound.bad(); toast(`${game.ballName(ball)} 打撃終了`, 'bad', `${GB.Config.match.shotClock}秒たった`, 3500); });
   const updateClock = frameDt => {
     const limited = game.timeLimit > 0 && match && mode === 'play' && !game.winner;
     clockEl.hidden = !limited;
