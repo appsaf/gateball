@@ -10,6 +10,9 @@ GB.Sound = class Sound {
     const load = (k, d) => { const v = localStorage.getItem('gb.' + k); return v === null ? d : v === 'on'; };
     this.opts = { muted: load('muted', false), se: load('se', true), bgm: load('bgm', true), vibe: load('vibe', true) };
     this.lastClack = 0;
+    this.scene = 'title'; // どちらの曲を流すか：'title' タイトルとメニュー / 'game' 試合とれんしゅう
+    this.tracks = {};     // 曲ごとの { el, gain, primed }。読み込めたものだけ入る
+    this.bgmK = 1;
   }
 
   set(key, on) {
@@ -70,13 +73,13 @@ GB.Sound = class Sound {
     try { navigator.vibrate(pattern); } catch (e) { /* 振動できない端末 */ }
   }
 
-  /** スティックで打った「コツッ」：ゴルフのパターのような、短く乾いた音（ユーザー要望）。強いほど大きく、少し明るく */
+  /** スティックで打った音：ビリヤードの球どうしが当たる「カチッ」（ユーザー要望）。強いほど大きく、少し鋭く */
   hit(power = 0.5) {
     this.vibrate(Math.round(12 + power * 18));
     if (!this.seOn) return;
     const p = Math.max(0.1, Math.min(1, power));
     const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
-    const wave = GB.Sound.putter(c.sampleRate, p);
+    const wave = GB.Sound.click(c.sampleRate, p);
     const buf = c.createBuffer(1, wave.length, c.sampleRate);
     buf.getChannelData(0).set(wave);
     src.buffer = buf;
@@ -85,16 +88,16 @@ GB.Sound = class Sound {
     src.start();
   }
 
-  /** パターの音の波形：すぐ消える高さの違う響き（球の芯・打つ面・当たり）と、当たった瞬間のごく短い雑音を重ねる */
-  static putter(rate, p) {
-    const out = new Float32Array(Math.ceil(rate * 0.12));
+  /** 固い球が当たる音の波形：すぐ消える高い響きをいくつか重ね、当たった瞬間のごく短い雑音を足す */
+  static click(rate, p) {
+    const out = new Float32Array(Math.ceil(rate * 0.1));
     // [高さ Hz, 消える速さ（秒）, 大きさ]
-    const modes = [[820, 0.016, 0.55], [1730, 0.011, 0.5], [3150, 0.006, 0.18 + 0.2 * p]];
+    const modes = [[1250, 0.007, 0.2], [2680, 0.009, 0.5], [4150, 0.006, 0.4], [6900, 0.0035, 0.15 + 0.25 * p]];
     for (let i = 0; i < out.length; i++) {
       const t = i / rate;
-      let v = (Math.random() * 2 - 1) * 0.3 * Math.exp(-t / 0.0015);
+      let v = (Math.random() * 2 - 1) * 0.35 * Math.exp(-t / 0.0007);
       for (const [f, d, a] of modes) v += a * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / d);
-      out[i] = v * Math.min(1, t / 0.0004) * 0.75; // 立ち上がりは 0.4ms（プツッという雑音を防ぐ）
+      out[i] = v * Math.min(1, t / 0.0002) * 0.8; // 立ち上がりは 0.2ms（プツッという雑音を防ぐ）
     }
     return out;
   }
@@ -146,43 +149,90 @@ GB.Sound = class Sound {
   }
 
   // ===== BGM =====
-  // 曲は少しずつ読みながら流す（<audio>）。全体を一度に読み込むとスマホの記憶を使いすぎるため。
+  // 曲は <audio> で流す（全体を波形に戻すとスマホの記憶を使いすぎるため）。
   // 音量は WebAudio の音量でそろえる（iPhone は <audio> の volume を変えられない）。
-  // くり返しは、曲の中のループ位置（LOOPSTART〜LOOPEND）に戻して続ける。
+  // 曲のファイルは、そのままでは再生できない形で置いてある（GB.Sound.mix）。読み込んだら戻して使う。
 
-  /** BGM の準備と再生（タップの中で呼ぶ）。設定で消しているときは止める */
+  /** 曲のファイルを読み込んで、鳴らせる形に戻す。開いたときに1回だけ呼ぶ */
+  loadBgm() {
+    for (const [name, B] of Object.entries(GB.Sound.BGM)) {
+      const el = new Audio();
+      if (!el.canPlayType(B.type)) continue; // 鳴らせない端末（古い iPhone と ogg など）は、その曲だけなし
+      fetch(B.src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => {
+        const bytes = GB.Sound.mix(new Uint8Array(b), B.key);
+        el.src = URL.createObjectURL(new Blob([bytes], { type: B.type }));
+        el.preload = 'auto';
+        el.loop = !B.loopEnd; // ループ位置のない曲は、終わったら頭から
+        this.tracks[name] = { el, gain: null, primed: false };
+        if (B.loopEnd) {
+          const tick = () => { // ループ位置の少し手前で、ループの頭へ戻す
+            if (!el.paused && el.currentTime >= B.loopEnd - 0.03) el.currentTime -= B.loopEnd - B.loopStart;
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          el.addEventListener('ended', () => { el.currentTime = B.loopStart; el.play().catch(() => {}); });
+        }
+        this.updateBgm();
+      }).catch(e => console.warn('BGM を読み込めませんでした:', e));
+    }
+  }
+
+  /** 曲のファイルの形を変える／戻す（同じ計算を2回すると元に戻る）。曲だけを素材として取り出しにくくするため */
+  static mix(bytes, key) {
+    let x = key;
+    for (let i = 0; i < bytes.length; i++) {
+      if ((i & 3) === 0) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; }
+      bytes[i] ^= x >>> ((i & 3) * 8);
+    }
+    return bytes;
+  }
+
+  /** 場面に合う曲に切り替える（main が毎フレーム呼ぶ。変わったときだけ動く） */
+  setScene(scene) {
+    if (scene === this.scene) return;
+    this.scene = scene;
+    this.updateBgm();
+  }
+
+  /** 今の場面の曲を流し、もう1つは止める。設定で消しているときは全部止める（タップのたびにも呼ぶ） */
   updateBgm() {
     const want = this.ctx && !this.opts.muted && this.opts.bgm && !document.hidden;
-    if (!want) { if (this.bgmEl) this.bgmEl.pause(); return; }
-    const B = GB.Sound.BGM;
-    if (!this.bgmEl) {
-      const el = new Audio();
-      if (!el.canPlayType('audio/ogg; codecs="vorbis"')) return; // 鳴らせない端末（古い iPhone など）は BGM なし
-      el.src = B.src;
-      el.preload = 'auto';
-      this.bgmEl = el;
-      try {
-        this.bgmGain = this.ctx.createGain();
-        this.bgmGain.gain.value = B.volume;
-        this.ctx.createMediaElementSource(el).connect(this.bgmGain).connect(this.master);
-      } catch (e) { el.volume = B.volume; } // WebAudio を通せないときは <audio> の音量で
-      const tick = () => { // ループ位置の少し手前で、ループの頭へ戻す
-        if (!el.paused && el.currentTime >= B.loopEnd - 0.03) el.currentTime -= B.loopEnd - B.loopStart;
-        requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-      el.addEventListener('ended', () => { el.currentTime = B.loopStart; el.play().catch(() => {}); });
+    for (const [name, t] of Object.entries(this.tracks)) {
+      if (!want) { t.el.pause(); continue; }
+      if (!t.gain) {
+        t.gain = this.ctx.createGain();
+        t.gain.gain.value = 0;
+        this.ctx.createMediaElementSource(t.el).connect(t.gain).connect(this.master);
+      }
+      const on = name === this.scene;
+      if (on !== t.on) { t.on = on; this.fadeBgm(name, 0.4); }
+      if (on) {
+        if (t.el.paused) t.el.play().then(() => { t.primed = true; }).catch(() => {});
+      } else if (!t.primed) {
+        // iPhone はタップの中で一度鳴らした曲しか後から流せないので、音量0で鳴らしてすぐ止めておく
+        t.el.play().then(() => {
+          t.primed = true;
+          if (name !== this.scene) { t.el.pause(); t.el.currentTime = 0; }
+        }).catch(() => {});
+      } else if (!t.el.paused) {
+        setTimeout(() => { if (name !== this.scene) t.el.pause(); }, 450); // 小さくなってから止める
+      }
     }
-    if (this.bgmEl.paused) this.bgmEl.play().catch(() => {});
+  }
+
+  fadeBgm(name, sec) {
+    const t = this.tracks[name];
+    if (!t || !t.gain) return;
+    const g = t.gain.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(name === this.scene ? GB.Sound.BGM[name].volume * this.bgmK : 0, now + sec);
   }
 
   /** BGM の大きさ（0〜1 を基本の音量にかける）：結果画面では小さくするなど */
   bgmLevel(k, sec = 0.6) {
-    if (!this.bgmGain) return;
-    const g = this.bgmGain.gain, t = this.ctx.currentTime;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(GB.Sound.BGM.volume * k, t + sec);
+    this.bgmK = k;
+    this.fadeBgm(this.scene, sec);
   }
 
   /** ボタンの「ポッ」 */
@@ -192,12 +242,13 @@ GB.Sound = class Sound {
   }
 };
 
-// BGM：MusMus「そしてぼくらは駆け出した」（BGM-154 ループ版）。https://musmus.main.jp/info.html
-// 利用の条件として、ゲームの中に「BGM:MusMus」を出す（「？」の中とメニュー）。曲のファイルを素材として配らないこと。
-// ループ位置は曲のファイルの中の LOOPSTART=2209410 / LOOPEND=6443009（44100Hz のサンプル数）を秒にしたもの
+// BGM。どちらも、曲のファイルを素材として配ることはできない。
+//   そのままでは再生できない形にして置く：node tools/pack-bgm.mjs <元の曲> <audio/〇〇.dat> <key>
+//   ゲームの中（「？」の中とメニュー）に曲名・作者を出す
 GB.Sound.BGM = {
-  src: 'audio/bgm.ogg',
-  loopStart: 2209410 / 44100,
-  loopEnd: 6443009 / 44100,
-  volume: 0.35,
+  // glitch「ClearCubes」（OpenTracks・旧 DOVA-SYNDROME）。https://opentracks.com/bgm/detail/2650
+  title: { src: 'audio/bgm-title.dat', type: 'audio/mpeg', key: 0x2c1be5a7, volume: 0.35 },
+  // MusMus「そしてぼくらは駆け出した」（BGM-154 ループ版）。https://musmus.main.jp/info.html
+  // ループ位置は曲のファイルの中の LOOPSTART=2209410 / LOOPEND=6443009（44100Hz のサンプル数）を秒にしたもの
+  game: { src: 'audio/bgm-game.dat', type: 'audio/ogg; codecs="vorbis"', key: 0x51f0a96d, volume: 0.35, loopStart: 2209410 / 44100, loopEnd: 6443009 / 44100 },
 };

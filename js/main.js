@@ -654,7 +654,11 @@
 
   // 効果音と振動（sound.js）。スマホは最初のタップまで音を出せないので、タップのたびに準備する
   const sound = new GB.Sound();
-  document.addEventListener('pointerdown', () => { sound.unlock(); sound.updateBgm(); }, true);
+  // 指で触るスマホは、離したとき（pointerup・click）に音の許可が出るので、そこでも呼ぶ
+  for (const type of ['pointerdown', 'pointerup', 'click']) {
+    document.addEventListener(type, () => { sound.unlock(); sound.updateBgm(); }, true);
+  }
+  sound.loadBgm();
   sound.onChange = () => sound.updateBgm(); // 🔊・BGM の切り替えですぐ止める／流す
   document.addEventListener('visibilitychange', () => sound.updateBgm()); // アプリを裏に回したら止める
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.tap(); }, true);
@@ -1881,6 +1885,8 @@
     if (!scoreboard.hidden) refreshTime();
     updateClock(frameDt);
     if (practice) practiceCard.style.top = minimapEl.hidden ? '10px' : `${minimapEl.offsetTop + minimapEl.offsetHeight + 6}px`;
+    // 曲：タイトルとメニューは title、試合とれんしゅう（途中でメニューを開いたときも）は game
+    sound.setScene(!titleEl.hidden || (!menuEl.hidden && !playing()) ? 'title' : 'game');
     if (toastEl.firstChild) placeToast(); // 上の列の位置が決まった後に、小さな札をその下へ
     // 練習のカードの下に、狙う先（ゲートと番号）が見えるようにする
     behind.topSafe = practice && !practiceCard.hidden ? practiceCard.offsetTop + practiceCard.offsetHeight + 64 : 0;

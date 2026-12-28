@@ -55,7 +55,7 @@
 後ろからの視点で狙って打ち、上からの地図で作戦を立てる。
 ゲートボールを知っている人も、はじめての人も、家族や仲間と一緒に楽しめます。
 
-BGM:MusMus https://musmus.main.jp
+BGM:MusMus https://musmus.main.jp ／ glitch「ClearCubes」（OpenTracks）
 ```
 
 ## 3. キーワード（Apple だけ）
