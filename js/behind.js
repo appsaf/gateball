@@ -1070,6 +1070,11 @@ GB.BehindView = class {
     const now = this.pullRatio();
     const h = Math.min(this.H * 0.4, 220), w = 12;
     const x = this.W - w - 16, y = (this.H - h) / 2;
+    // ゲージ全体を半透明に（引いている間は少し濃く）
+    const ga = GB.Config.view.behind.gaugeAlpha;
+    const A = now > 0 ? ga.pull : ga.idle;
+    ctx.save();
+    ctx.globalAlpha = A;
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.beginPath();
     ctx.roundRect(x - 3, y - 3, w + 6, h + 6, 9);
@@ -1090,7 +1095,7 @@ GB.BehindView = class {
     const shotPull = shot && (sameLevel ? shot.pull : shot.dist / this.currentLevel().maxDist);
     if (shot && shotPull <= 1) {
       const ly = y + h * (1 - shotPull);
-      ctx.globalAlpha = sameLevel ? 1 : 0.5;
+      ctx.globalAlpha = A * (sameLevel ? 1 : 0.5);
       ctx.fillStyle = '#3c4a40';
       ctx.fillRect(x - 6, ly - 1, w + 12, 2);
       // 線の左に「前 約5.5m」（手助けが「あり」のときだけ）
@@ -1101,7 +1106,7 @@ GB.BehindView = class {
       const d = shot.dist;
       ctx.fillText(`前 約${d < 1 ? `${Math.round(d * 100)}cm` : `${d.toFixed(1)}m`}`, x - 9, ly);
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = A;
     }
     ctx.fillStyle = '#13235b';
     ctx.font = `800 13px ${GB.Renderer.FONT}`;
@@ -1121,6 +1126,7 @@ GB.BehindView = class {
       const deg = (shot.err * 180) / Math.PI;
       ctx.fillText(Math.abs(deg) < 0.05 ? 'まっすぐ' : `${deg > 0 ? '右' : '左'}${Math.abs(deg).toFixed(1)}°`, cx, y + h + 40);
     }
+    ctx.restore();
   }
 
   /** 空と海（リゾート）：濃い青の空、遠くの島影、雲、地平線まで広がる海ときらめき */
