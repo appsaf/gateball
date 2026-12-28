@@ -695,29 +695,6 @@
   // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
   // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。
   // 出す・出さないは「？」の中の切り替えで決め、覚えておく（あとで CPU 対戦・通信対戦では出さない形にする）
-  // 手助け（あり／少なめ／なし）：「？」の中で選び、覚えておく。試合の途中でも切り替えられる
-  const ASSIST_KEY = 'gb.assist';
-  const ASSIST_NOTE = {
-    on: '距離やはじきの数字を出します',
-    less: '距離やはじきの数字を出しません（前の1打の線は出ます）',
-    off: '数字を出さず、はじく向きのずれも大きくなります',
-  };
-  const assistNote = document.getElementById('assistNote');
-  const setAssist = v => {
-    if (!ASSIST_NOTE[v]) v = 'on';
-    behind.assist = v;
-    assistNote.textContent = ASSIST_NOTE[v];
-    for (const el of document.querySelectorAll('input[name="assist"]')) el.checked = el.value === v;
-  };
-  setAssist(localStorage.getItem(ASSIST_KEY));
-  for (const el of document.querySelectorAll('input[name="assist"]')) {
-    el.addEventListener('change', () => {
-      if (!el.checked) return;
-      setAssist(el.value);
-      localStorage.setItem(ASSIST_KEY, el.value);
-    });
-  }
-
   const HANDOFF_KEY = 'gb.handoff';
   const handoffEl = document.getElementById('handoff');
   const handoffToggle = document.getElementById('handoffToggle');
