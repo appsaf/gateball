@@ -8,6 +8,7 @@
     "sync": "npm run web && cap sync"
   },
   "dependencies": {
+    "@capacitor-community/admob": "9.1.2",
     "@capacitor/core": "9.2.1",
     "@capacitor/ios": "9.2.1"
   },

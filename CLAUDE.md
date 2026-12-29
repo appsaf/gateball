@@ -32,6 +32,7 @@ npx --yes serve . -l 5173
 - `js/input.js` 上からの画面の Pointer Events 入力（ボール付近からドラッグで打つ／それ以外のドラッグで画面移動／2本指ピンチ・ホイールで拡大縮小）。`GB.Input`
 - `js/effects.js` コートの上の演出（ゲート通過の光、火花、上がりの光の柱）。`GB.Effects`
 - `js/sound.js` 効果音（WebAudio で作る）・BGM と、その設定。`GB.Sound`
+- `js/ads.js` 広告（アプリ版だけ。終わった試合からメニューに戻ったとき）。`GB.Ads`
 - `js/main.js` エントリポイント。各モジュールを組み立ててゲームループを回す（メニュー・HUD・お知らせ・スコアボード）
 - `sw.js` オフライン用の Service Worker（ネット優先、だめなら保存分）
 - `manifest.webmanifest` PWA の設定
@@ -49,7 +50,7 @@ for f in js/*.js sw.js; do node --check "$f" || exit 1; done
 
 ## 注意点
 
-- **script の読み込み順に依存がある。** `index.html` では `config → physics → game → renderer → behind → cpu → input → effects → sound → main` の順に読み込み、後のファイルが前のファイルの `GB.*` を使う。`main.js` は最後。順番を入れ替えたり、新しいファイルを適当な位置に差し込んだりしないこと。
+- **script の読み込み順に依存がある。** `index.html` では `config → physics → game → renderer → behind → cpu → input → effects → sound → ads → main` の順に読み込み、後のファイルが前のファイルの `GB.*` を使う。`main.js` は最後。順番を入れ替えたり、新しいファイルを適当な位置に差し込んだりしないこと。
 - **新しいファイル（js・css・画像など）を追加したら `sw.js` の `PRECACHE` に足す。** 足さないとオフラインで動かない。
 - **作りを大きく変えたら `sw.js` の `CACHE` の番号を上げる**（例：`gateball-v1` → `gateball-v2`）。古いキャッシュが消える。
 - **ゲームバランスの数値は `js/config.js` に集まっている。** 数値を変えるときはここを触り、他のファイルに数値を直書きしない。頼まれていないのに数値を変えない。

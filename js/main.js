@@ -680,6 +680,12 @@
   }
   soundBtn.addEventListener('click', () => { sound.set('muted', !sound.opts.muted); refreshSound(); });
   refreshSound();
+  // 広告（アプリ版だけ）。数えるのは試合だけで、れんしゅうは入れない
+  const adPrivacy = document.getElementById('adPrivacy');
+  const holdBgm = on => { sound.hold = on; sound.updateBgm(); };
+  const ads = new GB.Ads({ onShow: () => holdBgm(true), onHide: () => holdBgm(false), onPrivacy: () => { adPrivacy.hidden = false; } });
+  adPrivacy.addEventListener('click', () => ads.privacy());
+  game.on('win', () => { if (match && match.kind !== 'practice') ads.gameEnd(); });
   game.on('shot', ({ power }) => sound.hit(power));
   game.on('spark', ({ power }) => sound.hit(power));
   game.on('clack', ({ speed }) => sound.clack(speed));
@@ -1149,6 +1155,7 @@
     showSetup(null); // いつも1ページ目から
     menuEl.hidden = false;
     window.dispatchEvent(new Event('gb-menu-open')); // 初めてなら遊び方を出す（下の「遊び方」が聞く）
+    ads.menuOpened(); // 試合が終わった後なら、広告（2試合に1回まで）
   };
   /** ready：試合を始め直した直後に呼ぶ（通信対戦に戻るとき、部屋の状態に合わせるため） */
   const startMatch = (m, ready, sure = false) => {
