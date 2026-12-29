@@ -35,7 +35,7 @@ npx --yes serve . -l 5173
 - `js/cpu.js` CPU の考え方
 - `js/input.js` 上からの画面のタッチ・マウス操作（ドラッグで打つ・画面移動、ピンチやホイールで拡大縮小）
 - `js/effects.js` コートの上の演出
-- `js/sound.js` 効果音・振動・BGM
+- `js/sound.js` 効果音・BGM
 - `js/main.js` 全体のつなぎ（メニュー・HUD・お知らせ・スコアボード）
 - `sw.js` オフライン用の Service Worker
 

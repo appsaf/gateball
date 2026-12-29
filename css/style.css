@@ -1945,7 +1945,7 @@ body {
 .tt-chars { bottom: calc(14% + 16px); }
 @media (max-height: 500px) { .tt-chars { bottom: 20%; } }
 
-/* 音 Y-2：HUD の 🔊 ボタン（「？」と同じ丸）と、「？」の中の BGM・効果音・振動の切り替え */
+/* 音 Y-2：HUD の 🔊 ボタン（「？」と同じ丸）と、「？」の中の BGM・効果音の切り替え */
 #hud #soundBtn {
   flex: none;
   width: 40px;
