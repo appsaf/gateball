@@ -1800,9 +1800,9 @@
   let wasMoving = false;
 
   // ===== 時間の上限 =====
-  // 残り時間（試合の時計）と、打つまでの持ち時間（15秒）。どちらもミニマップの下に出す。
+  // 残り時間（試合の時計）と、打つまでの持ち時間（shotClock 秒）。どちらもミニマップの下に出す。
   // 試合の時計は、メニューを開いている間とアプリを裏に回している間は止める（startedAt をずらす）。
-  // 持ち時間は、打てるようになったら15秒から数え、知らせ・こうたい・スコアボード・振っている間は止める
+  // 持ち時間は、打てるようになったら shotClock 秒から数え、知らせ・こうたい・スコアボード・振っている間は止める
   const clockEl = document.getElementById('clock');
   const clockMatch = document.getElementById('clockMatch');
   const clockShot = document.getElementById('clockShot');
