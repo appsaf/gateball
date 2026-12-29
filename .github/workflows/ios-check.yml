@@ -11,8 +11,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    # macos-latest（arm64）は混雑で始まらないことが続いたので、Intel の Mac を使う（Xcode は同じ）
-    runs-on: macos-26-intel
+    # Mac は混んでいて始まらないことや、仮想の iPhone がとても遅いことがあるので、2種類で試す（どちらかが通ればよい）
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
       run:
@@ -30,6 +34,7 @@ jobs:
           xcodebuild -version
       - run: npm ci
       - run: npm run web
+      - run: node scripts/ci-check.mjs
       - run: npx cap sync ios
       - name: 組み立て
         run: |
@@ -37,43 +42,31 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build | tail -40
-      - name: 仮想の iPhone で起動して画面を撮る
+      - name: 仮想の iPhone で起動して、タイトルとテスト広告の画面を撮る
         run: |
+          mkdir -p shots
           ID=$(xcrun simctl list devices available | grep -E 'iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl list devices available | grep "$ID"
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
-          mkdir -p shots
-          xcrun simctl launch "$ID" io.github.appsaf.gateball
-          # 仮想の iPhone は遅いので、タイトルの絵が出るまで待つ（真っ白な画面の画像は 0.1MB ほど、タイトルは 3MB ほど）
-          for i in $(seq 1 30); do
-            sleep 10
-            xcrun simctl io "$ID" screenshot shots/title.png
-            SIZE=$(stat -f %z shots/title.png)
-            RUN=$(xcrun simctl spawn "$ID" launchctl list | grep -c io.github.appsaf.gateball || true)
-            echo "$((i * 10))秒: 画像 $SIZE バイト、アプリ $RUN"
-            [ "$RUN" -gt 0 ] || { echo 'アプリが止まっている'; exit 1; }
-            # 出始めの途中を撮らないように、少し待ってもう一度撮る。ホーム画面も大きな画像なので、最後は人が画像を見て確かめる
-            if [ "$i" -ge 3 ] && [ "$SIZE" -gt 1000000 ]; then
-              sleep 10; xcrun simctl io "$ID" screenshot shots/title.png; exit 0
-            fi
-          done
-          echo 'タイトルが出なかった'; exit 1
-      - name: テスト用の広告を出して画面を撮る（合否は画像を見て決める）
-        continue-on-error: true
-        run: |
-          ID=$(xcrun simctl list devices booted | grep -oE '[0-9A-F-]{36}' | head -1)
-          APP=$(xcrun simctl get_app_container "$ID" io.github.appsaf.gateball app)
-          xcrun simctl terminate "$ID" io.github.appsaf.gateball || true
-          # 確認用に、開いたらすぐ広告を出す（トラッキングの許可の画面はとばす）
-          cat >> "$APP/public/index.html" <<'HTML'
-          <script>addEventListener('load', () => { const n = () => {}; const a = new GB.Ads({ onShow: n, onHide: n, onPrivacy: n }); a.askTracking = async () => false; a.start().then(() => a.show()); });</script>
-          HTML
-          xcrun simctl launch "$ID" io.github.appsaf.gateball
-          for i in 1 2 3; do sleep 30; xcrun simctl io "$ID" screenshot "shots/ad-$i.png"; done
+          # アプリの記録（scripts/ci-check.mjs が書く CI-…）を見て決める。画像だけでは、ホーム画面と見分けられない
+          xcrun simctl launch --console-pty "$ID" io.github.appsaf.gateball > shots/app.log 2>&1 &
+          await() { # $1 の記録が出るまで、$2 秒まで待つ
+            for i in $(seq 1 $(($2 / 5))); do
+              if grep -a "$1" shots/app.log; then return 0; fi
+              sleep 5
+            done
+            echo "$1 の記録が出なかった"; tail -40 shots/app.log; return 1
+          }
+          await 'CI-TITLE ok' 900
+          xcrun simctl io "$ID" screenshot shots/title.png
+          await 'CI-AD' 600
+          sleep 8
+          xcrun simctl io "$ID" screenshot shots/ad.png
+          grep -a 'CI-AD ok' shots/app.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-screens
+          name: ios-screens-${{ matrix.os }}
           path: app/shots
           if-no-files-found: warn
