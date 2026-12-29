@@ -41,5 +41,6 @@ npx --yes serve . -l 5173
 
 ## 音楽
 
-- BGM：MusMus「そしてぼくらは駆け出した」（https://musmus.main.jp ）
-- `audio/bgm.ogg` は MusMus の利用規約（https://musmus.main.jp/info.html ）にもとづいてこのゲームの BGM として使っています。曲の権利は MusMus にあり、このリポジトリから素材として使うことはできません。必要なときは MusMus のサイトから入手してください。
+- BGM（試合）：MusMus「そしてぼくらは駆け出した」（https://musmus.main.jp ）
+- BGM（タイトル・メニュー）：glitch「ClearCubes」（OpenTracks・旧 DOVA-SYNDROME、https://opentracks.com/bgm/detail/2650 ）
+- 曲の権利はそれぞれの作者にあります。`audio/` の曲を取り出して、このゲームとは別のことに使うことは禁止です。必要なときは、それぞれのサイトの利用規約（https://musmus.main.jp/info.html 、https://opentracks.com ）に従って入手してください。取り出しを見つけたときは、やめるよう求めます。

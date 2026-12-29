@@ -628,12 +628,23 @@
     while (toastEl.children.length > 3) toastEl.firstChild.remove();
     setTimeout(() => node.remove(), ms);
   };
-  const placeToast = () => { // ミニマップ・時計・練習のお題の列の下へ
-    const bottoms = [clockElT, minimapEl, document.getElementById('practiceCard')]
-      .filter(e => e && !e.hidden).map(e => e.offsetTop + e.offsetHeight + 8);
-    toastEl.style.top = `${Math.max(10, ...bottoms)}px`;
+  // 置き場所はミニマップの右（ユーザー要望）。その一番上の段は狙いの札・CPU の札・「上から見る」が使うので、その下の段に出す。
+  // 練習中はすぐ下にお題の列があるので、上の段が空いていれば上の段に、入りきらなければ列の下に出す
+  const placeToast = () => {
+    const bottom = e => e.offsetTop + e.offsetHeight;
+    const card = document.getElementById('practiceCard');
+    const map = !minimapEl.hidden;
+    let left = map ? minimapEl.offsetLeft + minimapEl.offsetWidth + 8 : 10;
+    const tags = ['aimTag', 'cpuThink', 'rollBtn'].map(id => document.getElementById(id)).filter(e => !e.hidden);
+    let top = map && (card.hidden || tags.length) ? Math.max(56, ...tags.map(e => bottom(e) + 6)) : 10;
+    toastEl.style.maxWidth = `calc(100% - ${left + 10}px)`;
+    if (!card.hidden && top + toastEl.offsetHeight > card.offsetTop) {
+      top = bottom(card) + 8;
+      left = 10;
+    }
+    toastEl.style.left = `${left}px`;
+    toastEl.style.top = `${top}px`;
   };
-  const clockElT = document.getElementById('clock');
 
   // コートの上の演出（ゲートの光・火花・光の柱）。弱く触れただけのときは火花を出さない
   const effects = new GB.Effects();
@@ -643,7 +654,11 @@
 
   // 効果音と振動（sound.js）。スマホは最初のタップまで音を出せないので、タップのたびに準備する
   const sound = new GB.Sound();
-  document.addEventListener('pointerdown', () => { sound.unlock(); sound.updateBgm(); }, true);
+  // 指で触るスマホは、離したとき（pointerup・click）に音の許可が出るので、そこでも呼ぶ
+  for (const type of ['pointerdown', 'pointerup', 'click']) {
+    document.addEventListener(type, () => { sound.unlock(); sound.updateBgm(); }, true);
+  }
+  sound.loadBgm();
   sound.onChange = () => sound.updateBgm(); // 🔊・BGM の切り替えですぐ止める／流す
   document.addEventListener('visibilitychange', () => sound.updateBgm()); // アプリを裏に回したら止める
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.tap(); }, true);
@@ -695,29 +710,6 @@
   // 「渡してね」画面：1台を2人で回すとき、番が相手チームに移ったら画面全体で出す。
   // 直前の知らせ（上がり！・アウトボール！など）が出終わってから出し、「受け取った！」で「◯◯の番！」を出す。
   // 出す・出さないは「？」の中の切り替えで決め、覚えておく（あとで CPU 対戦・通信対戦では出さない形にする）
-  // 手助け（あり／少なめ／なし）：「？」の中で選び、覚えておく。試合の途中でも切り替えられる
-  const ASSIST_KEY = 'gb.assist';
-  const ASSIST_NOTE = {
-    on: '距離やはじきの数字を出します',
-    less: '距離やはじきの数字を出しません（前の1打の線は出ます）',
-    off: '数字を出さず、はじく向きのずれも大きくなります',
-  };
-  const assistNote = document.getElementById('assistNote');
-  const setAssist = v => {
-    if (!ASSIST_NOTE[v]) v = 'on';
-    behind.assist = v;
-    assistNote.textContent = ASSIST_NOTE[v];
-    for (const el of document.querySelectorAll('input[name="assist"]')) el.checked = el.value === v;
-  };
-  setAssist(localStorage.getItem(ASSIST_KEY));
-  for (const el of document.querySelectorAll('input[name="assist"]')) {
-    el.addEventListener('change', () => {
-      if (!el.checked) return;
-      setAssist(el.value);
-      localStorage.setItem(ASSIST_KEY, el.value);
-    });
-  }
-
   const HANDOFF_KEY = 'gb.handoff';
   const handoffEl = document.getElementById('handoff');
   const handoffToggle = document.getElementById('handoffToggle');
@@ -1893,6 +1885,8 @@
     if (!scoreboard.hidden) refreshTime();
     updateClock(frameDt);
     if (practice) practiceCard.style.top = minimapEl.hidden ? '10px' : `${minimapEl.offsetTop + minimapEl.offsetHeight + 6}px`;
+    // 曲：タイトルとメニューは title、試合とれんしゅう（途中でメニューを開いたときも）は game
+    sound.setScene(!titleEl.hidden || (!menuEl.hidden && !playing()) ? 'title' : 'game');
     if (toastEl.firstChild) placeToast(); // 上の列の位置が決まった後に、小さな札をその下へ
     // 練習のカードの下に、狙う先（ゲートと番号）が見えるようにする
     behind.topSafe = practice && !practiceCard.hidden ? practiceCard.offsetTop + practiceCard.offsetHeight + 64 : 0;
