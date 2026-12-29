@@ -45,8 +45,20 @@ jobs:
           xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
           mkdir -p shots
           xcrun simctl launch "$ID" io.github.appsaf.gateball
-          sleep 2; xcrun simctl io "$ID" screenshot shots/1-start.png
-          sleep 20; xcrun simctl io "$ID" screenshot shots/2-title.png
+          # 仮想の iPhone は遅いので、タイトルの絵が出るまで待つ（真っ白な画面の画像は 0.1MB ほど、タイトルは 3MB ほど）
+          for i in $(seq 1 30); do
+            sleep 10
+            xcrun simctl io "$ID" screenshot shots/title.png
+            SIZE=$(stat -f %z shots/title.png)
+            RUN=$(xcrun simctl spawn "$ID" launchctl list | grep -c io.github.appsaf.gateball || true)
+            echo "$((i * 10))秒: 画像 $SIZE バイト、アプリ $RUN"
+            [ "$RUN" -gt 0 ] || { echo 'アプリが止まっている'; exit 1; }
+            # 出始めの途中を撮らないように、少し待ってもう一度撮る。ホーム画面も大きな画像なので、最後は人が画像を見て確かめる
+            if [ "$i" -ge 3 ] && [ "$SIZE" -gt 1000000 ]; then
+              sleep 10; xcrun simctl io "$ID" screenshot shots/title.png; exit 0
+            fi
+          done
+          echo 'タイトルが出なかった'; exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
