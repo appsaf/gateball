@@ -1,6 +1,6 @@
-// 効果音・振動・BGM。効果音はファイルを使わず WebAudio で作る。
+// 効果音・BGM。効果音はファイルを使わず WebAudio で作る。
 // スマホは最初のタップまで音を出せないので、unlock() をタップの中で呼んでから鳴らす。
-// 設定（BGM・効果音・振動のあり／なし）は localStorage に覚える。
+// 設定（BGM・効果音のあり／なし）は localStorage に覚える。
 window.GB = window.GB || {};
 
 GB.Sound = class Sound {
@@ -8,7 +8,7 @@ GB.Sound = class Sound {
     this.ctx = null;
     this.master = null;
     const load = (k, d) => { const v = localStorage.getItem('gb.' + k); return v === null ? d : v === 'on'; };
-    this.opts = { muted: load('muted', false), se: load('se', true), bgm: load('bgm', true), vibe: load('vibe', true) };
+    this.opts = { muted: load('muted', false), se: load('se', true), bgm: load('bgm', true) };
     this.lastClack = 0;
     this.scene = 'title'; // どちらの曲を流すか：'title' タイトルとメニュー / 'game' 試合とれんしゅう
     this.tracks = {};     // 曲ごとの { el, gain, primed }。読み込めたものだけ入る
@@ -68,14 +68,8 @@ GB.Sound = class Sound {
     src.start(t);
   }
 
-  vibrate(pattern) {
-    if (this.opts.muted || !this.opts.vibe || !navigator.vibrate) return;
-    try { navigator.vibrate(pattern); } catch (e) { /* 振動できない端末 */ }
-  }
-
   /** スティックで打った音：ビリヤードの球どうしが当たる「カチッ」（ユーザー要望）。強いほど大きく、少し鋭く */
   hit(power = 0.5) {
-    this.vibrate(Math.round(12 + power * 18));
     if (!this.seOn) return;
     const p = Math.max(0.1, Math.min(1, power));
     const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
@@ -122,14 +116,12 @@ GB.Sound = class Sound {
 
   /** 上がりの短いファンファーレ */
   goal() {
-    this.vibrate([30, 60, 30, 60, 80]);
     if (!this.seOn) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, i === 3 ? 0.5 : 0.16, 0.25, 'triangle', i * 0.11));
   }
 
   /** 勝ったときの少し長いファンファーレ */
   win() {
-    this.vibrate([40, 80, 40, 80, 120]);
     if (!this.seOn) return;
     const notes = [[523, 0], [523, 0.12], [523, 0.24], [659, 0.36], [784, 0.6], [659, 0.78], [784, 0.9]];
     notes.forEach(([f, at], i) => this.tone(f, f, i === notes.length - 1 ? 0.7 : 0.14, 0.25, 'triangle', at));
@@ -143,7 +135,6 @@ GB.Sound = class Sound {
 
   /** 反則・アウトの「ブー」 */
   bad() {
-    this.vibrate(60);
     if (!this.seOn) return;
     this.tone(220, 180, 0.28, 0.18, 'sawtooth');
   }
