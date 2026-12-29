@@ -68,14 +68,24 @@ GB.Sound = class Sound {
     src.start(t);
   }
 
-  vibrate(pattern) {
-    if (this.opts.muted || !this.opts.vibe || !navigator.vibrate) return;
+  /**
+   * 振動。pattern はブラウザ（Android）用の長さ（ミリ秒）。
+   * iPhone はブラウザの振動が使えないので、アプリ版では app/ の Haptics に頼む（haptic は [メソッド名, 設定]）
+   */
+  vibrate(pattern, haptic) {
+    if (this.opts.muted || !this.opts.vibe) return;
+    const native = window.Capacitor?.Plugins?.Haptics;
+    if (native) {
+      native[haptic[0]](haptic[1]).catch(() => { /* 振動できない端末 */ });
+      return;
+    }
+    if (!navigator.vibrate) return;
     try { navigator.vibrate(pattern); } catch (e) { /* 振動できない端末 */ }
   }
 
   /** スティックで打った音：ビリヤードの球どうしが当たる「カチッ」（ユーザー要望）。強いほど大きく、少し鋭く */
   hit(power = 0.5) {
-    this.vibrate(Math.round(12 + power * 18));
+    this.vibrate(Math.round(12 + power * 18), ['impact', { style: power < 0.35 ? 'LIGHT' : power < 0.7 ? 'MEDIUM' : 'HEAVY' }]);
     if (!this.seOn) return;
     const p = Math.max(0.1, Math.min(1, power));
     const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
@@ -122,14 +132,14 @@ GB.Sound = class Sound {
 
   /** 上がりの短いファンファーレ */
   goal() {
-    this.vibrate([30, 60, 30, 60, 80]);
+    this.vibrate([30, 60, 30, 60, 80], ['notification', { type: 'SUCCESS' }]);
     if (!this.seOn) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, i === 3 ? 0.5 : 0.16, 0.25, 'triangle', i * 0.11));
   }
 
   /** 勝ったときの少し長いファンファーレ */
   win() {
-    this.vibrate([40, 80, 40, 80, 120]);
+    this.vibrate([40, 80, 40, 80, 120], ['notification', { type: 'SUCCESS' }]);
     if (!this.seOn) return;
     const notes = [[523, 0], [523, 0.12], [523, 0.24], [659, 0.36], [784, 0.6], [659, 0.78], [784, 0.9]];
     notes.forEach(([f, at], i) => this.tone(f, f, i === notes.length - 1 ? 0.7 : 0.14, 0.25, 'triangle', at));
@@ -143,7 +153,7 @@ GB.Sound = class Sound {
 
   /** 反則・アウトの「ブー」 */
   bad() {
-    this.vibrate(60);
+    this.vibrate(60, ['notification', { type: 'ERROR' }]);
     if (!this.seOn) return;
     this.tone(220, 180, 0.28, 0.18, 'sawtooth');
   }

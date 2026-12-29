@@ -10,3 +10,5 @@ Mac がないので、組み立ては GitHub の Mac で行う（`.github/workfl
 `app/` かゲーム本体を変えた PR で動き、仮想の iPhone で起動した画面を「ios-screens」に残す。
 
 Windows では `npx cap sync ios` がリンクを作れずに止まるが、組み立ては GitHub 側でやり直すので問題ない。
+
+振動は @capacitor/haptics を使う（呼び出しは本体の js/sound.js の vibrate）。iPhone のブラウザでは振動できないので、アプリ版だけで動く。
