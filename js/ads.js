@@ -46,7 +46,7 @@ GB.Ads = class Ads {
   }
 
   async init() {
-    const A = this.plugin, C = GB.Config.ads;
+    const A = this.plugin;
     localStorage.setItem('gb.adAsked', 'on');
     let info = null;
     try {
@@ -54,11 +54,14 @@ GB.Ads = class Ads {
       if (info.isConsentFormAvailable && info.status === 'REQUIRED') info = await A.showConsentForm();
       if (info.privacyOptionsRequirementStatus === 'REQUIRED') this.cb.onPrivacy();
     } catch (e) {
-      if (!C.test) throw e; // AdMob で同意のメッセージを作る前でも試せるように、そのまま進む
+      // 配信は日本だけで、AdMob に同意のメッセージを作っていないと失敗する。好みに合わせない広告だけにして進む
+      console.warn('同意の確認ができませんでした:', e);
+      info = null;
     }
-    if (info && !info.canRequestAds && !C.test) throw new Error('同意がないので広告は出さない');
-    this.npa = !(await this.askTracking());
-    await A.initialize({ maxAdContentRating: C.maxRating });
+    if (info && !info.canRequestAds) throw new Error('同意がないので広告は出さない');
+    // 好みに合わせない広告だけのときは、トラッキングの許可も聞かない
+    this.npa = !info || !(await this.askTracking());
+    await A.initialize({ maxAdContentRating: GB.Config.ads.maxRating });
     await this.prepare();
   }
 
