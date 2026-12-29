@@ -13,6 +13,7 @@ GB.Sound = class Sound {
     this.scene = 'title'; // どちらの曲を流すか：'title' タイトルとメニュー / 'game' 試合とれんしゅう
     this.tracks = {};     // 曲ごとの { el, gain, primed }。読み込めたものだけ入る
     this.bgmK = 1;
+    this.hold = false;    // 広告が出ている間は曲を止める
   }
 
   set(key, on) {
@@ -187,7 +188,7 @@ GB.Sound = class Sound {
 
   /** 今の場面の曲を流し、もう1つは止める。設定で消しているときは全部止める（タップのたびにも呼ぶ） */
   updateBgm() {
-    const want = this.ctx && !this.opts.muted && this.opts.bgm && !document.hidden;
+    const want = this.ctx && !this.opts.muted && this.opts.bgm && !this.hold && !document.hidden;
     for (const [name, t] of Object.entries(this.tracks)) {
       if (!want) { t.el.pause(); continue; }
       if (!t.gain) {

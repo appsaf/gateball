@@ -10,3 +10,14 @@ Mac がないので、組み立ては GitHub の Mac で行う（`.github/workfl
 `app/` かゲーム本体を変えた PR で動き、仮想の iPhone で起動した画面を「ios-screens」に残す。
 
 Windows では `npx cap sync ios` がリンクを作れずに止まるが、組み立ては GitHub 側でやり直すので問題ない。
+
+## 広告（AdMob）
+
+アプリ ID は `ios/App/App/Info.plist` の `GADApplicationIdentifier`、広告ユニット ID は `js/config.js` の `ads` にある。
+**今は `test: true` で、Google のテスト広告だけが出る。** 本物の広告を自分で見たり押したりすると、アカウントを止められることがあるため。
+
+ストアに出す前にすること：
+
+- `js/config.js` の `ads` を `test: false` にする（審査に出す版だけ。TestFlight で自分が試す版は `true` のまま）
+- `Info.plist` の `SKAdNetworkItems` を、Google の案内（https://developers.google.com/admob/ios/quick-start ）の最新の一覧にそろえる（2026-12-29 に50個）
+- AdMob の画面で、同意のメッセージ（GDPR）を作る。IDFA のメッセージは作らない（トラッキングの許可は `js/ads.js` が聞くため）

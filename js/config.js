@@ -96,6 +96,8 @@ GB.Config = {
   startArea: { x1: 17, x2: 19, y1: 15, y2: 16, step: 0.05 }, // step：置き場所を ◀ ▶ で動かす幅 (m)
   // 試合時間の上限（メニューで選ぶ。分。0 = なし。最長30分＝公式の試合時間）と、上限がある試合の打撃の持ち時間（秒。30 はユーザー決定）
   match: { timeChoices: [0, 5, 10, 20, 30], shotClock: 30 },
+  // 広告（アプリ版だけ。js/ads.js）。test: true の間は Google のテスト広告だけが出る。ストアに出す直前に false にする（app/README.md）
+  ads: { test: true, interstitial: 'ca-app-pub-6031574919993526/7060843030', everyGames: 2, maxRating: 'ParentalGuidance' },
   // 勝ち★（CPU に勝ったとき。ユーザー決定）：★1 勝つ / ★2 相手の点の two 倍以上 / ★3 three 倍以上（相手0点も★3）。時間切れの勝ちは★1まで
   stars: { two: 2, three: 3 },
 
