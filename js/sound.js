@@ -157,7 +157,7 @@ GB.Sound = class Sound {
   loadBgm() {
     for (const [name, B] of Object.entries(GB.Sound.BGM)) {
       const el = new Audio();
-      if (!el.canPlayType(B.type)) continue; // 鳴らせない端末（古い iPhone と ogg など）は、その曲だけなし
+      if (!el.canPlayType(B.type)) continue; // 鳴らせない端末は、その曲だけなし
       fetch(B.src).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => {
         const bytes = GB.Sound.mix(new Uint8Array(b), B.key);
         el.src = URL.createObjectURL(new Blob([bytes], { type: B.type }));
@@ -249,6 +249,6 @@ GB.Sound.BGM = {
   // glitch「ClearCubes」（OpenTracks・旧 DOVA-SYNDROME）。https://opentracks.com/bgm/detail/2650
   title: { src: 'audio/bgm-title.dat', type: 'audio/mpeg', key: 0x2c1be5a7, volume: 0.35 },
   // MusMus「そしてぼくらは駆け出した」（BGM-154 ループ版）。https://musmus.main.jp/info.html
-  // ループ位置は曲のファイルの中の LOOPSTART=2209410 / LOOPEND=6443009（44100Hz のサンプル数）を秒にしたもの
-  game: { src: 'audio/bgm-game.dat', type: 'audio/ogg; codecs="vorbis"', key: 0x51f0a96d, volume: 0.35, loopStart: 2209410 / 44100, loopEnd: 6443009 / 44100 },
+  // iPhone のために ogg を AAC（m4a、192kbps）に変え、使わないループの後ろを切ってある。ループ位置は元の曲のファイルの中の LOOPSTART=2209410 / LOOPEND=6443009（44100Hz のサンプル数）を秒にしたもの
+  game: { src: 'audio/bgm-game.dat', type: 'audio/mp4', key: 0x51f0a96d, volume: 0.35, loopStart: 2209410 / 44100, loopEnd: 6443009 / 44100 },
 };
