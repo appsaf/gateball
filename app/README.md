@@ -20,7 +20,8 @@ Windows では `npx cap sync ios` がリンクを作れずに止まるが、組�
 
 - `js/config.js` の `ads` を `test: false` にする（審査に出す版だけ。TestFlight で自分が試す版は `true` のまま）
 - `Info.plist` の `SKAdNetworkItems` を、Google の案内（https://developers.google.com/admob/ios/quick-start ）の最新の一覧にそろえる（2026-12-29 に50個）
-- AdMob の画面で、同意のメッセージ（GDPR）を作る。IDFA のメッセージは作らない（トラッキングの許可は `js/ads.js` が聞くため）
+- 配信する国を日本だけにする。同意のメッセージ（GDPR）は作っていないので、同意の確認に失敗したら、好みに合わせない広告だけを出し、トラッキングの許可も聞かない（`js/ads.js`）
+- 日本の外にも配信するなら、先に AdMob で同意のメッセージを作る。IDFA のメッセージは作らない（トラッキングの許可は `js/ads.js` が聞くため）
 
 ## TestFlight へ送る
 
