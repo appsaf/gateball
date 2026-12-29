@@ -22,3 +22,21 @@ Windows では `npx cap sync ios` がリンクを作れずに止まるが、組�
 - `Info.plist` の `SKAdNetworkItems` を、Google の案内（https://developers.google.com/admob/ios/quick-start ）の最新の一覧にそろえる（2026-12-29 に50個）
 - 配信する国を日本だけにする。同意のメッセージ（GDPR）は作っていないので、同意の確認に失敗したら、好みに合わせない広告だけを出し、トラッキングの許可も聞かない（`js/ads.js`）
 - 日本の外にも配信するなら、先に AdMob で同意のメッセージを作る。IDFA のメッセージは作らない（トラッキングの許可は `js/ads.js` が聞くため）
+
+## TestFlight へ送る
+
+`.github/workflows/testflight.yml`。GitHub の Actions ＞ TestFlight ＞「Run workflow」を押したときだけ、main の中身を送る。
+版の番号（1.0）は Xcode の設定の `MARKETING_VERSION`、組み立ての番号は自動で増える。
+
+最初に1回だけ、オーナーがすること：
+
+1. Apple Developer Program に登録する
+2. App Store Connect ＞ ユーザとアクセス ＞ 統合 ＞ App Store Connect API で、チームキーを「Admin」で作る（署名の証明書を Apple 側で作るのに要る）
+3. GitHub の Settings ＞ Environments ＞ `testflight` に、次の4つを Secret として入れる
+   - `ASC_KEY_P8`：ダウンロードした .p8 ファイルの中身を全部
+   - `ASC_KEY_ID`：キー ID
+   - `ASC_ISSUER_ID`：Issuer ID
+   - `APPLE_TEAM_ID`：チーム ID（developer.apple.com の「メンバーシップの詳細」）
+4. Identifiers で `io.github.appsaf.gateball` を登録し、App Store Connect で新しいアプリを作る
+
+.p8 は1回しかダウンロードできない。人に見せたり、リポジトリやチャットに貼ったりしない。

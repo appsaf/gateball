@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-6031574919993526~7040661736</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>あなたの興味に合った広告を出すために使います。許可しなくても、ゲームはすべて遊べます。</string>
 	<key>SKAdNetworkItems</key>
