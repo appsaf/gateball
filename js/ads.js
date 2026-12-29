@@ -54,7 +54,7 @@ GB.Ads = class Ads {
       if (info.isConsentFormAvailable && info.status === 'REQUIRED') info = await A.showConsentForm();
       if (info.privacyOptionsRequirementStatus === 'REQUIRED') this.cb.onPrivacy();
     } catch (e) {
-      if (!C.test) throw e; // テスト用の ID では同意の画面を作れないので、そのまま進む
+      if (!C.test) throw e; // AdMob で同意のメッセージを作る前でも試せるように、そのまま進む
     }
     if (info && !info.canRequestAds && !C.test) throw new Error('同意がないので広告は出さない');
     this.npa = !(await this.askTracking());

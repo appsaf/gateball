@@ -70,7 +70,7 @@ jobs:
           <script>addEventListener('load', () => { const n = () => {}; const a = new GB.Ads({ onShow: n, onHide: n, onPrivacy: n }); a.askTracking = async () => false; a.start().then(() => a.show()); });</script>
           HTML
           xcrun simctl launch "$ID" io.github.appsaf.gateball
-          for i in 1 2 3 4 5 6; do sleep 20; xcrun simctl io "$ID" screenshot "shots/ad-$i.png"; done
+          for i in 1 2 3; do sleep 30; xcrun simctl io "$ID" screenshot "shots/ad-$i.png"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

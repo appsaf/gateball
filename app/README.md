@@ -13,8 +13,11 @@ Windows では `npx cap sync ios` がリンクを作れずに止まるが、組�
 
 ## 広告（AdMob）
 
-今は Google のテスト用の ID。ストアに出す前に、次を本物に変える。
+アプリ ID は `ios/App/App/Info.plist` の `GADApplicationIdentifier`、広告ユニット ID は `js/config.js` の `ads` にある。
+**今は `test: true` で、Google のテスト広告だけが出る。** 本物の広告を自分で見たり押したりすると、アカウントを止められることがあるため。
 
-- `js/config.js` の `ads`：`interstitial`（広告ユニット ID）と `test: false`
-- `ios/App/App/Info.plist`：`GADApplicationIdentifier`（アプリ ID）と、Google の案内にある `SKAdNetworkItems` の一覧
+ストアに出す前にすること：
+
+- `js/config.js` の `ads` を `test: false` にする（審査に出す版だけ。TestFlight で自分が試す版は `true` のまま）
+- `Info.plist` の `SKAdNetworkItems` を、Google の案内（https://developers.google.com/admob/ios/quick-start ）の最新の一覧にそろえる（2026-12-29 に50個）
 - AdMob の画面で、同意のメッセージ（GDPR）を作る。IDFA のメッセージは作らない（トラッキングの許可は `js/ads.js` が聞くため）
