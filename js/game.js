@@ -207,7 +207,7 @@ GB.Game = class {
     this.emit('change');
   }
 
-  /** 時間の上限がある試合で、打たずに15秒たったとき：この打撃は終わり（継続打撃・スパークも打たずに番を終える） */
+  /** 時間の上限がある試合で、打たずに持ち時間（shotClock）がたったとき：この打撃は終わり（継続打撃・スパークも打たずに番を終える） */
   forfeitShot() {
     if (!this.canShoot()) return false;
     const me = this.currentBall;

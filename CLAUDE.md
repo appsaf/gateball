@@ -31,7 +31,7 @@ npx --yes serve . -l 5173
 - `js/cpu.js` CPU の考え方（試し用のゲームで打ち方を試して一番よいものを選ぶ）
 - `js/input.js` 上からの画面の Pointer Events 入力（ボール付近からドラッグで打つ／それ以外のドラッグで画面移動／2本指ピンチ・ホイールで拡大縮小）。`GB.Input`
 - `js/effects.js` コートの上の演出（ゲート通過の光、火花、上がりの光の柱）。`GB.Effects`
-- `js/sound.js` 効果音（WebAudio で作る）・振動・BGM と、その設定。`GB.Sound`
+- `js/sound.js` 効果音（WebAudio で作る）・BGM と、その設定。`GB.Sound`
 - `js/main.js` エントリポイント。各モジュールを組み立ててゲームループを回す（メニュー・HUD・お知らせ・スコアボード）
 - `sw.js` オフライン用の Service Worker（ネット優先、だめなら保存分）
 - `manifest.webmanifest` PWA の設定
