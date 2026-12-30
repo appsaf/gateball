@@ -701,17 +701,17 @@ GB.Game = class {
 
   /** 柱・ゴールポールとの衝突、および上がり判定 */
   collideCourtObjects(b, canScore) {
-    const { postRadius, restitution: gr } = GB.Config.gate;
+    const { postRadius, restitution: gr, grip: gg } = GB.Config.gate;
     // ゲート・ポールから 1m 以上離れていれば当たりようがないので、計算を飛ばす（速さのため）
     const far = (x, y) => Math.abs(b.x - x) > 1 || Math.abs(b.y - y) > 1;
     for (const g of this.gates) {
       if (far(g.x, g.y)) continue;
-      for (const p of g.posts) GB.Physics.collideStatic(b, p.x, p.y, postRadius, gr);
+      for (const p of g.posts) GB.Physics.collideStatic(b, p.x, p.y, postRadius, gr, gg);
     }
 
-    const { radius, restitution: pr } = GB.Config.pole;
+    const { radius, restitution: pr, grip: pg } = GB.Config.pole;
     if (far(this.pole.x, this.pole.y)) return;
-    const hit = GB.Physics.collideStatic(b, this.pole.x, this.pole.y, radius, pr);
+    const hit = GB.Physics.collideStatic(b, this.pole.x, this.pole.y, radius, pr, pg);
     if (hit && canScore && b.nextGate >= this.gates.length) {
       b.finished = true;
       b.stop();

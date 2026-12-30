@@ -124,8 +124,8 @@ GB.Physics = {
     return hits;
   },
 
-  /** 固定された円（柱・ポール）との衝突。当たったら true */
-  collideStatic(b, cx, cy, cr, restitution) {
+  /** 固定された円（柱・ポール）との衝突。grip：斜めに当たったときにこすれて落ちる勢い。当たったら true */
+  collideStatic(b, cx, cy, cr, restitution, grip = 0) {
     const dx = b.x - cx;
     const dy = b.y - cy;
     const min = b.radius + cr;
@@ -143,6 +143,11 @@ GB.Physics = {
     if (vn < 0) {
       b.vx -= (1 + restitution) * vn * nx;
       b.vy -= (1 + restitution) * vn * ny;
+      // こすれる向き（柱に沿う向き）の速さを、当たりの強さに比例して落とす。かすっただけならほとんど落ちない
+      const vt = b.vy * nx - b.vx * ny;
+      const loss = Math.sign(vt) * Math.min(Math.abs(vt), -grip * (1 + restitution) * vn);
+      b.vx += loss * ny;
+      b.vy -= loss * nx;
     }
     return true;
   },
