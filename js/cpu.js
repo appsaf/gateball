@@ -47,10 +47,10 @@ GB.Cpu = class {
    * 打つときのずれを入れる。向きは angErr°（遠くへ打つほど大きく）、強さは「転がる距離」が powErr の割合だけずれる
    * （距離は強さの2乗に比例するので、強さには平方根でかける）
    */
-  static jitter(a, lv) {
+  static jitter(a, lv, za = GB.Cpu.gauss(), zp = GB.Cpu.gauss()) {
     const err = GB.Cpu.angErrAt(lv.angErr, GB.Cpu.distFor(a.power));
-    const ang = a.ang + GB.Cpu.gauss() * err * Math.PI / 180;
-    const k = Math.max(1 + GB.Cpu.gauss() * lv.powErr, 0.2);
+    const ang = a.ang + za * err * Math.PI / 180;
+    const k = Math.max(1 + zp * lv.powErr, 0.2);
     return { ang, power: Math.min(Math.max(a.power * Math.sqrt(k), 0.03), 1) };
   }
 
@@ -296,6 +296,7 @@ GB.Cpu = class {
         sum += t;
       }
       v -= worst + (s.teamSize >= 4 ? 0 : gm.others) * (sum - worst);
+      if (this.starting && s.balls.indexOf(b) === meIndex) continue; // スタートの1打は、ライン際より第2ゲートへの近さで選ぶ（startValue）
       const m = Math.min(b.x, width - b.x, b.y, height - b.y); // 一番近いラインまで
       if (m < 0.4) v -= 1;
       else if (m <= 1.5) {
@@ -356,7 +357,17 @@ GB.Cpu = class {
     const team = game.currentBall.team;
     const meIndex = game.balls.indexOf(game.currentBall);
     const s = this.simulate(game, a, dt);
-    return this.score(s, team, meIndex, lv);
+    this.starting = game.entering && lv.place;
+    const v = this.score(s, team, meIndex, lv) + (this.starting && s ? this.startValue(s, s.balls[meIndex]) : 0);
+    this.starting = false;
+    return v;
+  }
+
+  /** スタートの1打の値：第1ゲートを通った球が、第2ゲートの手前に近いほど高い（第1ゲートからの距離を基準に、1m ごとに startNear） */
+  startValue(s, b) {
+    if (!b.active || b.nextGate === 0 || b.finished) return 0;
+    const ap = GB.Cpu.approachOf(s, b), g = s.gates[0];
+    return GB.Config.cpu.startNear * (Math.hypot(g.x - ap.x, g.y - ap.y) - Math.hypot(b.x - ap.x, b.y - ap.y));
   }
 
   // ===== 考える =====
@@ -549,10 +560,12 @@ GB.Cpu = class {
     // 自分のずれを入れて試した平均で選ぶ（ずれると失敗する難しい手は点が下がる）。
     // もう1回打てた割合（contRate）も数えておく（2打の組み立てで使う）
     const meIndex = game.balls.indexOf(game.currentBall);
+    // スタートの1打は、どの置き場所も同じずれで試して比べる（くじ運で置き場所が決まらないように）
+    const same = game.entering && lv.place ? Array.from({ length: lv.samples }, () => [GB.Cpu.gauss(), GB.Cpu.gauss()]) : null;
     for (const c of pool) {
       let sum = 0, cont = 0;
       for (let i = 0; i < lv.samples; i++) {
-        sum += this.rate(game, { ...c, ...GB.Cpu.jitter(c, lv) }, lv, simDt);
+        sum += this.rate(game, { ...c, ...GB.Cpu.jitter(c, lv, ...(same ? same[i] : [])) }, lv, simDt);
         const s = this.sb;
         if (!s.winner && s.phase !== 'shot' && s.balls.indexOf(s.currentBall) === meIndex) cont++;
       }
