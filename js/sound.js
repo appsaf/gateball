@@ -69,7 +69,7 @@ GB.Sound = class Sound {
     src.start(t);
   }
 
-  /** スティックで打った音：ビリヤードの球どうしが当たる「カチッ」（ユーザー要望）。強いほど大きく、少し鋭く */
+  /** スティックで打った音：木のスティックの重みがある「コンッ」（ユーザー要望）。強いほど大きく、少し重く */
   hit(power = 0.5) {
     if (!this.seOn) return;
     const p = Math.max(0.1, Math.min(1, power));
@@ -83,18 +83,20 @@ GB.Sound = class Sound {
     src.start();
   }
 
-  /** 固い球が当たる音の波形：すぐ消える高い響きをいくつか重ね、当たった瞬間のごく短い雑音を足す */
+  /** 木で固い球を打つ音の波形：低い響きを中心にいくつか重ね、当たった瞬間のごく短い雑音を足す */
   static click(rate, p) {
-    const out = new Float32Array(Math.ceil(rate * 0.1));
-    // [高さ Hz, 消える速さ（秒）, 大きさ]
-    const modes = [[1250, 0.007, 0.2], [2680, 0.009, 0.5], [4150, 0.006, 0.4], [6900, 0.0035, 0.15 + 0.25 * p]];
+    const out = new Float32Array(Math.ceil(rate * 0.25));
+    // [高さ Hz, 消える速さ（秒）, 大きさ]。強く打つほど一番低い音が大きくなり、重く聞こえる
+    const modes = [[185, 0.03, 0.3 + 0.2 * p], [520, 0.034, 0.65], [1130, 0.02, 0.4], [1890, 0.011, 0.22], [3000, 0.005, 0.1]];
+    let peak = 0;
     for (let i = 0; i < out.length; i++) {
       const t = i / rate;
-      let v = (Math.random() * 2 - 1) * 0.35 * Math.exp(-t / 0.0007);
+      let v = (Math.random() * 2 - 1) * 0.25 * Math.exp(-t / 0.0015);
       for (const [f, d, a] of modes) v += a * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / d);
-      out[i] = v * Math.min(1, t / 0.0002) * 0.8; // 立ち上がりは 0.2ms（プツッという雑音を防ぐ）
+      out[i] = v * Math.min(1, t / 0.0003); // 立ち上がりは 0.3ms（プツッという雑音を防ぐ）
+      peak = Math.max(peak, Math.abs(out[i]));
     }
-    return out;
+    return out.map(v => v / peak * 0.95); // 一番大きいところをそろえる（音割れを防ぐ）。強さごとの音量は hit() で付ける
   }
 
   /** 球どうしの「カチン」：速いほど大きく。続けざまのときは間引く */
