@@ -198,11 +198,15 @@ GB.Game = class {
     const me = this.currentBall;
     const next = this.practice && this.isSettled && this.nextUnfinished();
     if (!next || next === me) return false;
-    // まだ打っていない球は、置く前（コートの外・アウトボール）に戻しておく
-    if (this.entering) me.inPlay = false;
-    if (this.reentering) me.out = true;
+    this.unplace();
     this.startTurn(next);
     return true;
+  }
+
+  /** スタートや打ち入れの場所に置いたまま打たずに番を終えるとき、置く前（コートの外・アウトボール）に戻す */
+  unplace() {
+    if (this.entering) this.currentBall.inPlay = false;
+    if (this.reentering) this.currentBall.out = true;
   }
 
   /**
@@ -237,6 +241,7 @@ GB.Game = class {
     this.sparkQueue = [];
     this.touched = [];
     this.turnNote = `${this.ballName(me)}は${GB.Config.match.shotClock}秒たったので打撃終了。`;
+    this.unplace(); // 戻さないと、次に止まったときアウトボールになってしまう
     this.emit('timeout', { ball: me });
     this.endTurn();
     this.emit('change');
