@@ -132,8 +132,8 @@ GB.Game = class {
    * ほかの球などと重なる場合は、ラインに沿って左右に少しずつずらす
    */
   placeAtExit(b) {
-    const { width, height, reentryBack } = GB.Config.court;
-    const d = Math.max(reentryBack ?? 0.1, b.radius + 0.01); // ラインから球の中心まで
+    const { width, height, lineWidth, reentryBack } = GB.Config.court;
+    const d = Math.max(reentryBack ?? 0.1, b.radius + lineWidth + 0.01); // ラインの内側の縁から球の中心まで（必ずラインの外になるように）
     let x = b.exitX, y = b.exitY;
     let along; // ずらす向き（ラインに沿う向き）
     if (y >= height) { y = height + d; along = { x: 1, y: 0 }; }    // 第4ライン（下辺）から出た
@@ -435,11 +435,11 @@ GB.Game = class {
     }
   }
 
-  /** 球がインサイドラインを完全に越えているか（ラインに少しでも掛かっていればコートの中） */
+  /** 球がインサイドラインを完全に越えているか（白いラインに少しでも掛かっていればコートの中。ラインの幅は境目の外側） */
   isOutside(b, x = b.x, y = b.y) {
-    const { width, height } = GB.Config.court;
-    const r = b.radius;
-    return x < -r || x > width + r || y < -r || y > height + r;
+    const { width, height, lineWidth } = GB.Config.court;
+    const m = b.radius + lineWidth;
+    return x < -m || x > width + m || y < -m || y > height + m;
   }
 
   /** 球がコートの中だが、インサイドラインに掛かっている（セーフ）か */
