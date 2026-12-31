@@ -2103,8 +2103,11 @@ body {
   cursor: pointer;
 }
 .pc-btns button[hidden] { display: none; }
+.pc-btns #pcBall { background: linear-gradient(#ffd23f, #ffb300); color: #5a2d00; }
+@media (max-width: 350px) { .pc-btns { gap: 3px; } .pc-btns button { padding: 0 4px; } }
+.pc-btns button:disabled { opacity: 0.45; }
 .pc-btns #pcNext { background: linear-gradient(#ffd23f, #ffb300); color: #5a2d00; }
-/* 練習中は打順の並びと得点を出さない（球は赤1だけ） */
+/* 練習中は打順の並びと得点を出さない（番が回らないため） */
 body.practice #order, body.practice #score { display: none; }
 
 

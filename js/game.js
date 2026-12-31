@@ -6,7 +6,7 @@ GB.Game = class {
     this.listeners = {};
     this.teamSize = GB.Config.team.size; // 1チームの球の数
     this.timeLimit = 0; // 試合時間の上限（秒）。0 = なし。reset では変えない
-    this.practice = false; // 練習：赤1だけが打ち続ける。番は回らず、勝ち負けもない。reset では変えない
+    this.practice = false; // 練習：同じ球が打ち続ける。番は回らず（nextPracticeBall で移る）、勝ち負けもない。reset では変えない
     this.buildCourt();
     this.reset();
   }
@@ -168,28 +168,51 @@ GB.Game = class {
    * 先攻（赤）の番で時間切れなら、次の番まで打ってから終える（必ず後攻まで）
    */
   endTurn() {
-    if (this.practice) { this.startTurn(this.balls[0]); return; } // 練習はずっと赤1の番
+    if (this.practice) { // 練習は同じ球のまま。上がった球だけ、コートに出ている遊び方（自由に打つ）なら次の球へ
+      const me = this.currentBall;
+      this.startTurn((me.finished && this.teamSize > 1 && this.nextUnfinished()) || me);
+      return;
+    }
     if (this.timeLimit && this.startedAt !== null && !this.winner) {
       if (this.finalTurn || (this.timeLeft() <= 0 && this.currentBall.team === 'white')) { this.finishByTime(); return; }
       if (this.timeLeft() <= 0) { this.finalTurn = true; this.emit('timeup', {}); }
     }
+    // null にはならない（どちらかのチームの球が全部上がった時点で試合終了になるため）
+    const next = this.nextUnfinished();
+    if (next) this.startTurn(next);
+  }
+
+  /** 打順で次の、上がっていない球（ほかになければ自分。全部上がっていれば null） */
+  nextUnfinished() {
     const n = this.balls.length;
     const i = this.balls.indexOf(this.currentBall);
     for (let k = 1; k <= n; k++) {
       const next = this.balls[(i + k) % n];
-      if (!next.finished) { this.startTurn(next); return; }
+      if (!next.finished) return next;
     }
-    // ここには来ない（どちらかのチームの球が全部上がった時点で試合終了になるため）
+    return null;
+  }
+
+  /** 練習（自由に打つ）：打順で次の球に移る。残っているスパーク・継続打撃は打たない。移れなければ false */
+  nextPracticeBall() {
+    const me = this.currentBall;
+    const next = this.practice && this.isSettled && this.nextUnfinished();
+    if (!next || next === me) return false;
+    // まだ打っていない球は、置く前（コートの外・アウトボール）に戻しておく
+    if (this.entering) me.inPlay = false;
+    if (this.reentering) me.out = true;
+    this.startTurn(next);
+    return true;
   }
 
   /**
-   * 練習の場面を作る：1チーム1個（赤1・白2）。spec.red / spec.white = { x, y, nextGate }（白を省くとコートに出さない）。
+   * 練習の場面を作る：1チーム size 個（お題は1個＝赤1・白2）。spec.red / spec.white = { x, y, nextGate }（白を省くとコートに出さない）。
    * red を省くと赤1はスタートから打ち入れ
    */
-  setupPractice(spec = {}) {
+  setupPractice(spec = {}, size = 1) {
     this.practice = true;
     this.timeLimit = 0;
-    this.reset(1);
+    this.reset(size);
     const [red, white] = this.balls;
     const put = (b, p) => { Object.assign(b, { x: p.x, y: p.y, prevX: p.x, prevY: p.y, nextGate: p.nextGate || 0, inPlay: true, out: false, finished: false }); b.stop(); };
     if (spec.red) put(red, spec.red);
