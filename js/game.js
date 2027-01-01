@@ -32,8 +32,8 @@ GB.Game = class {
     this.pole = { ...GB.Config.layout.pole };
   }
 
-  /** 試合を始めからにする。teamSize：1チームの球の数（省くと今の数のまま） */
-  reset(teamSize) {
+  /** 試合を始めからにする。teamSize：1チームの球の数（省くと今の数のまま）。quiet：番の始まりを知らせない（restore の準備用） */
+  reset(teamSize, quiet = false) {
     const { min, max } = GB.Config.team;
     if (teamSize) this.teamSize = Math.min(max, Math.max(min, Math.round(teamSize)));
     const s = GB.Config.start;
@@ -58,11 +58,11 @@ GB.Game = class {
     this.turnNote = ''; // 前の番がどう終わったか（表示用）
     this.outNote = '';  // 直前に止まったとき上がった球・アウトボールになった球（表示用）
     this.justFinished = []; // 前に止まってから上がった球
-    this.startTurn(this.balls[0]);
+    this.startTurn(this.balls[0], quiet);
   }
 
-  /** b の番を始める。コートの外の球はスタートエリアに置く */
-  startTurn(b) {
+  /** b の番を始める。コートの外の球はスタートエリアに置く。quiet なら 'turn' を出さない */
+  startTurn(b, quiet = false) {
     this.currentBall = b;
     this.phase = 'shot';  // 'shot' 通常打撃 / 'spark' スパーク打撃 / 'continue' 継続打撃
     this.touched = [];    // この1打で自球が直接当たったボール（当たった順）
@@ -77,7 +77,7 @@ GB.Game = class {
     this.snapshot = null;     // 打ち入れの1打の前の状態（反則のとき元に戻す）
     if (this.entering) this.placeAtStart(b);
     if (this.reentering) this.placeAtExit(b);
-    this.emit('turn', { ball: b });
+    if (!quiet) this.emit('turn', { ball: b });
     this.emit('change');
   }
 
@@ -400,7 +400,7 @@ GB.Game = class {
   /** serialize で作った状態から、その球の番の始まりに戻す。形が合わなければ false */
   restore(d) {
     if (!d || d.v !== 1 || !Array.isArray(d.balls) || d.balls.length !== d.teamSize * 2) return false;
-    this.reset(d.teamSize);
+    this.reset(d.teamSize, true); // ここで知らせると、本当の番の前に「赤1の番！」が出てしまう
     if (this.balls.length !== d.balls.length || !this.balls[d.current]) return false;
     this.balls.forEach((b, i) => {
       Object.assign(b, d.balls[i]);
