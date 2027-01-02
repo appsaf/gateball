@@ -1125,11 +1125,22 @@ GB.BehindView = class {
     const shot = this.lastShot;
     const now = this.pullRatio();
     const h = Math.min(this.H * 0.4, 220), w = 12;
-    const x = this.W - w - 16, y = (this.H - h) / 2;
-    // ゲージ全体を半透明に（引いている間は少し濃く）
+    const x = this.W - w - 16;
+    // 下の文字（3行・約56px）が、強さの段階のボタン（下から約100px）に重ならない高さまで
+    const y = Math.min((this.H - h) / 2, this.H - 100 - 56 - h);
+    // 棒と線は半透明に（引いている間は少し濃く）。文字は読めるよう透かさず、芝の上でも目立つ白いふちを付ける
     const ga = GB.Config.view.behind.gaugeAlpha;
     const A = now > 0 ? ga.pull : ga.idle;
+    const text = (t, tx, ty) => {
+      ctx.fillStyle = '#13235b';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeText(t, tx, ty);
+      ctx.fillText(t, tx, ty);
+    };
     ctx.save();
+    ctx.font = `800 13px ${GB.Renderer.FONT}`;
     ctx.globalAlpha = A;
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.beginPath();
@@ -1155,30 +1166,23 @@ GB.BehindView = class {
       ctx.fillStyle = '#3c4a40';
       ctx.fillRect(x - 6, ly - 1, w + 12, 2);
       // 線の左に「前 約5.5m」
-      ctx.font = `700 10px ${GB.Renderer.FONT}`;
+      ctx.globalAlpha = sameLevel ? 1 : 0.7;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       const d = shot.dist;
-      ctx.fillText(`前 約${d < 1 ? `${Math.round(d * 100)}cm` : `${d.toFixed(1)}m`}`, x - 9, ly);
-      ctx.globalAlpha = A;
+      text(`前 約${d < 1 ? `${Math.round(d * 100)}cm` : `${d.toFixed(1)}m`}`, x - 9, ly);
     }
-    ctx.fillStyle = '#13235b';
-    ctx.font = `800 13px ${GB.Renderer.FONT}`;
+    ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const cx = x + w / 2 - 14;
-    const label = now > 0 || !shot ? '強さ' : '前の1打';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'; // 芝の上でも読めるよう白いふち
-    ctx.strokeText(label, cx, y + h + 8);
-    ctx.fillText(label, cx, y + h + 8);
-    ctx.font = `700 12px ${GB.Renderer.FONT}`;
+    // 棒の少し左を中心に。長い文字は画面の右端で切れないよう左へ寄せる
+    const under = (t, ty) => text(t, Math.min(x + w / 2 - 14, this.W - 6 - ctx.measureText(t).width / 2), ty);
+    under(now > 0 || !shot ? '強さ' : '前の1打', y + h + 8);
     if (shot && sameLevel) { // 打った後の数字
       const pct = Math.round(shot.bonus * 100);
-      ctx.fillText(pct === 0 ? 'はじき:ちょうど' : `はじき:${pct > 0 ? '強め+' : '弱め'}${pct}%`, cx, y + h + 24);
+      under(pct === 0 ? 'はじき:ちょうど' : `はじき:${pct > 0 ? '強め+' : '弱め'}${pct}%`, y + h + 24);
       const deg = (shot.err * 180) / Math.PI;
-      ctx.fillText(Math.abs(deg) < 0.05 ? 'まっすぐ' : `${deg > 0 ? '右' : '左'}${Math.abs(deg).toFixed(1)}°`, cx, y + h + 40);
+      under(Math.abs(deg) < 0.05 ? 'まっすぐ' : `${deg > 0 ? '右' : '左'}${Math.abs(deg).toFixed(1)}°`, y + h + 40);
     }
     ctx.restore();
   }
